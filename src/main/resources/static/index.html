@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>博客系统 - 演示页面</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; background: #f5f5f5; }
+        .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        h2 { margin-bottom: 15px; color: #333; }
+        input, textarea { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        textarea { height: 100px; resize: vertical; }
+        button { padding: 10px 20px; background: #1890ff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin-right: 10px; margin-bottom: 5px; }
+        button:hover { background: #40a9ff; }
+        button.danger { background: #ff4d4f; }
+        button.danger:hover { background: #ff7875; }
+        .article-item { border-bottom: 1px solid #eee; padding: 15px 0; }
+        .article-item:last-child { border-bottom: none; }
+        .article-title { font-size: 18px; font-weight: bold; color: #333; }
+        .article-content { color: #666; margin-top: 8px; }
+        .article-time { color: #999; font-size: 12px; margin-top: 5px; }
+        .info { background: #e6f7ff; padding: 10px; border-radius: 4px; margin-bottom: 10px; }
+        #login-section, #register-section { display: block; }
+        #main-section { display: none; }
+        .token-display { background: #f0f0f0; padding: 8px; border-radius: 4px; font-size: 11px; word-break: break-all; margin: 10px 0; color: #666; }
+        .welcome { font-size: 16px; color: #333; margin-bottom: 10px; }
+        .welcome strong { color: #1890ff; }
+        .empty-hint { color: #999; text-align: center; padding: 20px; }
+        .log-item { padding: 8px 5px; border-bottom: 1px solid #f0f0f0; font-size: 13px; color: #555; }
+    </style>
+</head>
+<body>
+<!-- ========== 登录区域 ========== -->
+<div id="login-section" class="card">
+    <h2>登录</h2>
+    <input type="text" id="login-username" placeholder="用户名">
+    <input type="password" id="login-password" placeholder="密码">
+    <button onclick="login()">登录</button>
+    <button onclick="showRegister()">没有账号？去注册</button>
+    <p style="margin-top:10px;color:#999;font-size:13px;">提示：如果还没有账号，请先注册。</p>
+</div>
+
+<!-- ========== 注册区域（默认隐藏） ========== -->
+<div id="register-section" class="card" style="display:none;">
+    <h2>注册</h2>
+    <input type="text" id="reg-username" placeholder="用户名（登录用）">
+    <input type="password" id="reg-password" placeholder="密码（至少6位）">
+    <input type="text" id="reg-nickname" placeholder="昵称（可选）">
+    <button onclick="register()">注册</button>
+    <button onclick="showLogin()">已有账号？去登录</button>
+</div>
+
+<!-- ========== 主区域（登录后显示） ========== -->
+<div id="main-section">
+    <!-- 用户信息 -->
+    <div class="card">
+        <h2>欢迎回来</h2>
+        <div class="welcome">当前用户：<strong id="current-user"></strong></div>
+        <div class="info" id="system-info">加载中...</div>
+        <button onclick="logout()">退出登录</button>
+    </div>
+
+    <!-- 发布文章 -->
+    <div class="card">
+        <h2>发布文章</h2>
+        <input type="text" id="article-title" placeholder="请输入文章标题">
+        <textarea id="article-content" placeholder="请输入文章内容"></textarea>
+        <button onclick="createArticle()">发布</button>
+    </div>
+
+    <!-- 文章列表 -->
+    <div class="card">
+        <h2>文章列表</h2>
+        <button onclick="loadArticles()">刷新列表</button>
+        <div id="article-list">
+            <div class="empty-hint">点击"刷新列表"加载文章</div>
+        </div>
+    </div>
+
+    <!-- 操作日志 -->
+    <div class="card">
+        <h2>最近操作日志</h2>
+        <button onclick="loadLogs()">刷新日志</button>
+        <p style="font-size:12px;color:#999;">（发布/修改/删除文章后会产生日志）</p>
+        <div id="log-list">
+            <div class="empty-hint">暂无日志</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let token = '';
+    let currentUsername = '';
+
+    // ========== 登录 ==========
+    function login() {
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+
+        if (!username || !password) {
+            alert('请输入用户名和密码');
+            return;
+        }
+
+        fetch('/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    token = data.data.token;
+                    currentUsername = data.data.username;
+
+                    // 切换到主界面
+                    document.getElementById('login-section').style.display = 'none';
+                    document.getElementById('register-section').style.display = 'none';
+                    document.getElementById('main-section').style.display = 'block';
+
+                    // 显示当前用户名
+                    document.getElementById('current-user').textContent = currentUsername;
+
+                    // 加载数据
+                    loadInfo();
+                    loadArticles();
+                    loadLogs();
+                } else {
+                    alert('登录失败：' + (data.message || '未知错误'));
+                }
+            })
+            .catch(err => {
+                alert('网络错误，请确认后端已启动');
+                console.error(err);
+            });
+    }
+
+    // ========== 注册 ==========
+    function register() {
+        const username = document.getElementById('reg-username').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const nickname = document.getElementById('reg-nickname').value.trim();
+
+        if (!username || !password) {
+            alert('用户名和密码不能为空');
+            return;
+        }
+        if (password.length < 6) {
+            alert('密码至少6位');
+            return;
+        }
+
+        fetch('/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: username,
+                password: password,
+                nickname: nickname || username
+            })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    alert('注册成功！请登录');
+                    // 自动填充登录表单
+                    document.getElementById('login-username').value = username;
+                    showLogin();
+                } else {
+                    alert('注册失败：' + (data.message || '未知错误'));
+                }
+            })
+            .catch(err => {
+                alert('网络错误，请确认后端已启动');
+                console.error(err);
+            });
+    }
+
+    function showRegister() {
+        document.getElementById('login-section').style.display = 'none';
+        document.getElementById('register-section').style.display = 'block';
+    }
+
+    function showLogin() {
+        document.getElementById('register-section').style.display = 'none';
+        document.getElementById('login-section').style.display = 'block';
+    }
+
+    function logout() {
+        token = '';
+        currentUsername = '';
+        document.getElementById('main-section').style.display = 'none';
+        document.getElementById('login-section').style.display = 'block';
+        document.getElementById('login-username').value = '';
+        document.getElementById('login-password').value = '';
+    }
+
+    // ========== 工具函数 ==========
+    function headers() {
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+        };
+    }
+
+    // ========== 加载系统信息 ==========
+    function loadInfo() {
+        fetch(BASE + '/info', { headers: headers() })
+            .then(res => res.json())
+            .then(data => {
+                // 解析 JWT 获取用户名（简单做法）
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                document.getElementById('system-info').innerHTML =
+                    '当前用户：<strong>' + payload.username + '</strong> | ' + JSON.stringify(data);
+            });
+    }
+
+    // ========== 发布文章 ==========
+    function createArticle() {
+        const title = document.getElementById('article-title').value.trim();
+        const content = document.getElementById('article-content').value.trim();
+
+        if (!title) {
+            alert('请输入文章标题');
+            return;
+        }
+
+        fetch('/articles', {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify({ title, content })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    alert('发布成功！');
+                    document.getElementById('article-title').value = '';
+                    document.getElementById('article-content').value = '';
+                    loadArticles();  // 刷新列表
+                    loadLogs();      // 刷新日志
+                } else {
+                    alert('发布失败：' + (data.message || '未知错误'));
+                }
+            });
+    }
+
+    // ========== 加载文章列表 ==========
+    function loadArticles() {
+        const list = document.getElementById('article-list');
+
+        fetch('/articles', { headers: headers() })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200 && data.data && data.data.length > 0) {
+                    list.innerHTML = data.data.map(a => `
+                            <div class="article-item">
+                                <div class="article-title">${escapeHtml(a.title)} <span style="color:#999;font-size:12px;">(ID:${a.id})</span></div>
+                                <div class="article-content">${escapeHtml(a.content || '(无内容)')}</div>
+                                <div class="article-time">创建时间：${a.createTime || '未知'}</div>
+                                <div class="article-actions">
+                                    <button onclick="deleteArticle(${a.id})" class="danger">删除</button>
+                                </div>
+                            </div>
+                        `).join('');
+                } else {
+                    list.innerHTML = '<div class="empty-hint">暂无文章，快去发布第一篇吧！</div>';
+                }
+            })
+            .catch(() => {
+                list.innerHTML = '<div class="empty-hint">加载失败，请重试</div>';
+            });
+    }
+
+    // ========== 删除文章 ==========
+    function deleteArticle(id) {
+        if (!confirm('确认删除文章（ID=' + id + '）？此操作不可恢复。')) return;
+
+        fetch('/articles/' + id, {
+            method: 'DELETE',
+            headers: headers()
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    alert('删除成功！');
+                    loadArticles();  // 刷新列表
+                    loadLogs();      // 刷新日志（会看到 DELETE 日志）
+                } else {
+                    alert('删除失败：' + (data.message || '未知错误'));
+                }
+            });
+    }
+
+    // ========== 加载操作日志 ==========
+    function loadLogs() {
+        const list = document.getElementById('log-list');
+
+        fetch('/logs', { headers: headers() })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200 && data.data && data.data.length > 0) {
+                    list.innerHTML = data.data.map(l => `
+                            <div class="log-item">
+                                [${l.createTime || '未知时间'}]
+                                <strong>${escapeHtml(l.action || '未知操作')}</strong>
+                                - ${escapeHtml(l.title || '无标题')}
+                                (操作者: ${escapeHtml(l.operator || '未知')})
+                            </div>
+                        `).join('');
+                } else {
+                    list.innerHTML = '<div class="empty-hint">暂无操作日志。发布或删除文章后，这里会显示操作记录。</div>';
+                }
+            })
+            .catch(() => {
+                list.innerHTML = '<div class="empty-hint">日志加载失败</div>';
+            });
+    }
+
+    // ========== 防XSS：转义HTML特殊字符 ==========
+    function escapeHtml(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    // ========== 回车键快捷登录 ==========
+    document.getElementById('login-password').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') login();
+    });
+</script>
+</body>
+</html>
