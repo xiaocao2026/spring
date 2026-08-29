@@ -56,6 +56,8 @@ public class AuthController {
 
         // 登录成功，生成 JWT
         String token = JWTUtil.generateToken(user.getId(), user.getUsername());
+        System.out.println("=== 登录成功，生成 token：" + token.substring(0, Math.min(30, token.length())) + "... ===");
+        System.out.println("=== userId：" + user.getId() + ", username：" + user.getUsername() + " ===");
 
         // 把 token 和用户信息一起返回
         Map<String, Object> data = new HashMap<>();

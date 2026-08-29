@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>登录</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, 'PingFang SC', sans-serif; background: linear-gradient(135deg,#6366f1,#8b5cf6); display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .card { background: #fff; border-radius: 16px; padding: 40px; width: 380px; box-shadow: 0 12px 40px rgba(0,0,0,0.2); }
+        .card h2 { text-align: center; margin-bottom: 28px; font-size: 24px; color: #1e293b; }
+        .card input { width: 100%; padding: 12px 16px; margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 14px; outline: none; box-sizing: border-box; transition: border 0.2s; }
+        .card input:focus { border-color: #6366f1; }
+        .card button { width: 100%; padding: 12px; background: #6366f1; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.2s; }
+        .card button:hover { background: #4f52d4; }
+        .card p { text-align: center; margin-top: 18px; font-size: 13px; color: #64748b; }
+        .card a { color: #6366f1; text-decoration: none; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>登录</h2>
+    <input type="text" id="username" placeholder="用户名">
+    <input type="password" id="password" placeholder="密码">
+    <button onclick="login()">登录</button>
+    <p>还没有账号？<a href="/register.html">去注册</a></p>
+    <p><a href="/">← 返回首页</a></p>
+</div>
+<script>
+    function login() {
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        fetch('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    localStorage.setItem('token', data.data.token);
+                    localStorage.setItem('username', data.data.username || username);
+                    location.href = '/';
+                } else alert(data.message || '登录失败');
+            })
+            .catch(() => alert('网络错误'));
+    }
+</script>
+</body>
+</html>

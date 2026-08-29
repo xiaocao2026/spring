@@ -1,12 +1,42 @@
 package com.example.day1.entity;
 import java.time.LocalDateTime;
-
+/**
+ * 用户实体类
+ * 对应数据库 user 表
+ */
 public class User {
     private Integer id;
     private String username;
     private String password;   // 存的是加密后的密码
     private String nickname;
+    private String avatar;
+    private Integer role;          // 1=普通用户 2=作者 3=管理员
+    private Integer followListVisible;    // 1=公开关注粉丝列表 0=隐藏
     private LocalDateTime createTime;
+
+    public Integer getFollowListVisible() {
+        return followListVisible;
+    }
+
+    public String getAvatar() {
+        return avatar;
+    }
+
+    public void setAvatar(String avatar) {
+        this.avatar = avatar;
+    }
+
+    public void setFollowListVisible(Integer followListVisible) {
+        this.followListVisible = followListVisible;
+    }
+
+    public Integer getRole() {
+        return role;
+    }
+
+    public void setRole(Integer role) {
+        this.role = role;
+    }
 
     public Integer getId() {
         return id;

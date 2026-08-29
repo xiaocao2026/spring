@@ -6,10 +6,15 @@ import com.example.day1.mapper.ArticleMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Qualifier;
 
+import java.util.concurrent.ExecutorService;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-
+/**
+ * 文章业务逻辑层
+ * 处理缓存、浏览量、点赞和评论计数
+ */
 @Service
 public class ArticleService {
     @Autowired
@@ -19,103 +24,202 @@ public class ArticleService {
     // 通过我们在 RedisConfig 里配置的 @Bean 自动注入进来
     @Autowired
     private RedisTemplate<String,Object> redisTemplate;
-    // 缓存 Key 加 userId 前缀，区分不同用户的缓存
+    // 线程池：异步刷新浏览量，不打满数据库
+    @Autowired
+    @Qualifier("viewCountExecutor")
+    private ExecutorService viewCountExecutor;
+
+    // ===== Redis Key 辅助方法 =====
+    /**
+     * 按用户ID生成文章列表缓存Key
+     */
     private String listKey(Integer userId) {
         return "blog:article:list:user:" + userId;
     }
+    /**
+     * 按文章ID生成文章详情缓存Key
+     */
     private String detailKey(Integer id) {
         return "blog:article:" + id;
     }
 
-    //查询所有文章的方法1. 先查 Redis 缓存
-    //     * 2. 有 → 直接返回（不用查数据库）
-    //     * 3. 没有 → 查数据库 → 把结果存到 Redis → 返回
-    public List<Article> selectAll(Integer userId) {
-        // 第一步：从 Redis 里获取缓存
+    /**
+     * 查询当前用户的所有文章（带缓存）
+     */
+    public List<Article> findAllByUserId(Integer userId) {
         String key = listKey(userId);
         List<Article> cached = (List<Article>) redisTemplate.opsForValue().get(key);
         if (cached != null) {
-            System.out.println("=== 从Redis缓存获取文章列表（用户" + userId + ") ===");
             return cached;
         }
-        // 第二步：缓存没有，查数据库
-        System.out.println("=== 从MySQL获取文章列表（用户" + userId + "） ===");
-        List<Article> articles = articleMapper.selectAll(userId);
-        // 第三步：把数据库查出来的结果存到 Redis，设置60秒过期
-        // 过期时间防止缓存一直不更新，也能防止内存被撑爆
+        List<Article> articles = articleMapper.findAllByUserId(userId);
         redisTemplate.opsForValue().set(key, articles, 60, TimeUnit.SECONDS);
         return articles;
     }
-    //通过id查询单篇文章
-    public Article selectById(int id, Integer userId) {
 
-        // 先查缓存
-        String key =detailKey(id);
-        Article cached = (Article) redisTemplate.opsForValue().get(key);
-        if (cached != null) {
-            // 缓存命中，也要验证归属
-            if (!cached.getUserId().equals(userId)) {
-                return null;
-            }
-            System.out.println("=== 从Redis缓存获取文章详情，ID：" + id + " ===");
-            return cached;
-        }
-
-        Article article = articleMapper.selectByIdAndUserId(id,userId);
-        if (article != null) {
-            // 存缓存，60秒过期
-            redisTemplate.opsForValue().set(key, article, 60, TimeUnit.SECONDS);
-        }
+    /**
+     * 查询单篇文章（带用户校验）
+     */
+    public Article findById(Integer id, Integer userId) {
+        Article article = articleMapper.findByIdAndUserId(id, userId);
         return article;
     }
 
-    // // 新增文章，返回新增文章的ID
+    /**
+     * 新增文章
+     */
     public Integer add(Article article, Integer userId) {
         article.setUserId(userId);
+        if (article.getStatus() == null) {
+            article.setStatus(1);  // 默认公开
+        }
         articleMapper.insert(article);
-        // 清除该用户的列表缓存
         redisTemplate.delete(listKey(userId));
-        System.out.println("=== 用户" + userId + "新增文章，已清除列表缓存 ===");
         return article.getId();
     }
 
-    // 修改文章，返回是否修改成功
-    public boolean update(Article article,Integer userId) {
-        article.setUserId(userId);
-        Article exist=articleMapper.selectByIdAndUserId(article.getId(),userId);
-        if(exist==null){
+    /**
+     * 修改文章（带用户校验）
+     */
+    public boolean update(Article article, Integer userId) {
+        Article exist = articleMapper.findByIdAndUserId(article.getId(), userId);
+        if (exist == null) {
             return false;
         }
+        article.setUserId(userId);
         articleMapper.update(article);
-        // 修改了文章，缓存都过时了，清除列表缓存和详情缓存
         redisTemplate.delete(listKey(userId));
         redisTemplate.delete(detailKey(article.getId()));
-        System.out.println("=== 用户" + userId + "修改文章，已清除相关缓存 ===");
         return true;
     }
 
-    //删除文章
+    /**
+     * 删除文章（带用户校验）
+     */
     public boolean delete(Integer id, Integer userId) {
-        Article exist=articleMapper.selectByIdAndUserId(id,userId);
-        if(exist==null){
+        Article exist = articleMapper.findByIdAndUserId(id, userId);
+        if (exist == null) {
             return false;
         }
-        articleMapper.delete(id,userId);
-        // 删除文章后也要清缓存
+        articleMapper.delete(id, userId);
         redisTemplate.delete(listKey(userId));
         redisTemplate.delete(detailKey(id));
-        System.out.println("=== 用户" + userId + "删除文章，已清除相关缓存 ===");
-
         return true;
     }
 
-    //获取系统信息
-    public String getSystemInfo(){
-        return "博客系统v1.0,数据库MySQL,状态：运行中";
+    // ==================== 新增：公开浏览方法 ====================
+
+    /**
+     * 首页：查公开文章列表（分页）
+     */
+    public List<Article> findPublicArticles(int page, int size) {
+        int offset = (page - 1) * size;
+        return articleMapper.findPublicArticles(offset, size);
+    }
+
+    /**
+     * 查某用户公开文章
+     */
+    public List<Article> findPublicArticlesByUserId(Integer userId, int page, int size) {
+        int offset = (page - 1) * size;
+        return articleMapper.findPublicArticlesByUserId(userId, offset, size);
+    }
+
+    /**
+     * 浏览文章
+     * 私密文章只有作者本人可以查看
+     * 修复：空值保护
+     */
+    public Article viewArticle(Integer id, Integer currentUserId) {
+        Article article = articleMapper.findById(id);
+        if (article == null) {
+            return null;
+        }
+
+        // ===== 修复：私密文章校验 =====
+        // 数据库 status 可能为 null，所以先做空值处理
+        int status = article.getStatus() == null ? 1 : article.getStatus();
+        if (status == 0) {
+            // 私密文章：只有作者本人可看
+            if (currentUserId == null || !article.getUserId().equals(currentUserId)) {
+                System.out.println("=== 私密文章被拒绝：文章ID=" + id +
+                        ", 当前用户=" + currentUserId + ", 作者=" + article.getUserId() + " ===");
+                return null;
+            }
+            System.out.println("=== 私密文章作者本人可看：文章ID=" + id +
+                    ", 当前用户=" + currentUserId + " ===");
+        }
+
+        // 浏览量处理（Redis 原子自增 + 异步刷库）
+        String viewKey = "blog:view:count:" + id;
+        Long viewCount = redisTemplate.opsForValue().increment(viewKey);
+
+        if (viewCount != null && viewCount % 10 == 0) {
+            viewCountExecutor.submit(() -> {
+                try {
+                    articleMapper.incrementViewCount(id, 10L);
+                    redisTemplate.opsForValue().decrement(viewKey, 10L);
+                } catch (Exception e) {
+                    System.err.println("异步刷新浏览量失败：" + e.getMessage());
+                }
+            });
+        }
+
+        int baseViewCount = article.getViewCount() == null ? 0 : article.getViewCount();
+        int redisPending = viewCount == null ? 0 : viewCount.intValue();
+        article.setViewCount(baseViewCount + redisPending);
+        return article;
     }
 
 
 
 
+
+
+
+
+    /**
+     * 搜索公开文章
+     */
+    public List<Article> searchPublicArticles(String keyword) {
+        return articleMapper.searchPublicArticles(keyword);
+    }
+
+    // ========== 切换公开/私密 ==========
+
+    public boolean toggleStatus(Integer id, Integer userId, Integer status) {
+        Article exist = articleMapper.findByIdAndUserId(id, userId);
+        if (exist == null) {
+            return false;
+        }
+        articleMapper.updateStatus(id, userId, status);
+        redisTemplate.delete(listKey(userId));
+        redisTemplate.delete(detailKey(id));
+        return true;
+    }
+    // ========== 计数操作（供点赞和评论服务调用） ==========
+
+    public void incrementLikeCount(Integer articleId) {
+        articleMapper.incrementLikeCount(articleId);
+    }
+
+    public void decrementLikeCount(Integer articleId) {
+        articleMapper.decrementLikeCount(articleId);
+    }
+
+    public void incrementCommentCount(Integer articleId) {
+        articleMapper.incrementCommentCount(articleId);
+    }
+
+    public void decrementCommentCount(Integer articleId) {
+        articleMapper.decrementCommentCount(articleId);
+    }
+    public void incrementShareCount(Integer articleId) {
+        articleMapper.incrementShareCount(articleId);
+    }
+
+    public String getSystemInfo() {
+        return "博客系统 v1.1，公开浏览+评论+点赞+关注+私信+私密切换，状态：运行中";
+    }
 
 }

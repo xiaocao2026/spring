@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>消息</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, 'PingFang SC', sans-serif; background: #f5f7fa; min-height: 100vh; }
+        .topbar { background: linear-gradient(135deg,#6366f1,#8b5cf6); color: #fff; padding: 14px 32px; display: flex; justify-content: space-between; align-items: center; }
+        .topbar a { color: #fff; text-decoration: none; font-size: 14px; }
+        .container { max-width: 900px; margin: 28px auto; padding: 0 20px; display: flex; gap: 20px; height: calc(100vh - 120px); }
+
+        .sidebar { width: 280px; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); overflow-y: auto; flex-shrink: 0; }
+        .contact { padding: 14px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #f8fafc; transition: background 0.2s; }
+        .contact:hover { background: #f8fafc; }
+        .contact.active { background: #eef2ff; }
+        .contact .avatar { width: 40px; height: 40px; border-radius: 50%; background: #e2e8f0; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .contact .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .contact .avatar .placeholder { font-size: 18px; color: #94a3b8; }
+        .contact .info { flex: 1; min-width: 0; }
+        .contact .name { font-size: 14px; font-weight: 500; color: #1e293b; }
+        .contact .last-msg { font-size: 12px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+        .contact .unread { background: #ef4444; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 11px; min-width: 18px; text-align: center; flex-shrink: 0; }
+
+        .chat-area { flex: 1; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; }
+        .chat-header { padding: 14px 20px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+        .chat-header .info { display: flex; align-items: center; gap: 10px; }
+        .chat-header .avatar { width: 36px; height: 36px; border-radius: 50%; background: #e2e8f0; overflow: hidden; }
+        .chat-header .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .chat-header .name { font-weight: 600; font-size: 15px; }
+        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; }
+
+        .msg { margin-bottom: 14px; display: flex; }
+        .msg.sent { justify-content: flex-end; }
+        .msg.received { justify-content: flex-start; }
+        .msg .bubble { max-width: 70%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.5; word-break: break-word; }
+        .msg.sent .bubble { background: #6366f1; color: #fff; border-bottom-right-radius: 4px; }
+        .msg.received .bubble { background: #f1f5f9; color: #1e293b; border-bottom-left-radius: 4px; }
+        .msg .time { font-size: 10px; color: #94a3b8; margin-top: 4px; }
+
+        .share-card { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 12px 16px; cursor: pointer; max-width: 280px; transition: box-shadow 0.2s; }
+        .share-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .share-card .share-label { font-size: 11px; color: #0284c7; margin-bottom: 4px; }
+        .share-card .share-title { font-weight: 600; font-size: 14px; color: #0c4a6e; }
+        .share-card .share-hint { font-size: 12px; color: #64748b; margin-top: 4px; }
+
+        .chat-input { padding: 16px; border-top: 1px solid #f1f5f9; display: flex; gap: 10px; }
+        .chat-input input { flex: 1; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; outline: none; }
+        .chat-input input:focus { border-color: #6366f1; }
+        .chat-input button { padding: 10px 20px; background: #6366f1; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; }
+        .chat-input button:hover { background: #4f52d4; }
+        .no-chat { text-align: center; color: #94a3b8; padding: 60px 0; flex: 1; display: flex; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <a href="/">← 返回首页</a>
+    <span>💬 消息</span>
+</div>
+<div class="container">
+    <div class="sidebar" id="sidebar">
+        <div id="contact-list"></div>
+    </div>
+    <div class="chat-area" id="chat-area">
+        <div class="no-chat">选择联系人开始聊天</div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('token') || '';
+    const myId = getMyId();
+    let currentContactId = null;
+    let contactCache = {};
+
+    function buildHeaders(ct) { const h = {}; if (ct) h['Content-Type'] = ct; if (token) h['Authorization'] = 'Bearer ' + token; return h; }
+    function getMyId() { try { return parseInt(JSON.parse(atob(token.split('.')[1])).sub); } catch(e) { return null; } }
+
+    async function getUserInfo(userId) {
+        if (contactCache[userId]) return contactCache[userId];
+        try {
+            const res = await fetch(`/users/${userId}`);
+            const data = await res.json();
+            if (data.code === 200 && data.data) {
+                contactCache[userId] = { name: data.data.nickname || data.data.username, avatar: data.data.avatar || '' };
+                return contactCache[userId];
+            }
+        } catch(e) {}
+        return { name: '用户' + userId, avatar: '' };
+    }
+
+    /**
+     * 加载联系人列表
+     * 未读数统计规则：
+     * - 对方发给我的消息，is_read=0 表示我没读 → 显示在我这边
+     * - 我发给对方的消息，对方没读 → 对方那边显示未读数
+     * 这里只统计我收到的未读消息
+     */
+    async function loadContacts() {
+        const contactMap = new Map();
+
+        // 加载收到的消息，统计未读数
+        try {
+            const res1 = await fetch('/messages/received', { headers: buildHeaders() });
+            const data1 = await res1.json();
+            if (data1.code === 200 && data1.data) {
+                data1.data.forEach(m => {
+                    const c = contactMap.get(m.senderId) || { lastMsg: '', time: '', unread: 0 };
+                    if (!c.time || new Date(m.createTime) > new Date(c.time)) {
+                        c.lastMsg = m.content;
+                        c.time = m.createTime;
+                    }
+                    // 关键：只有 is_read=0 的消息才算未读
+                    if (m.isRead === 0) c.unread++;
+                    contactMap.set(m.senderId, c);
+                });
+            }
+        } catch(e) {}
+
+        // 加载发出的消息（用于显示最后一条消息，不统计未读）
+        try {
+            const res2 = await fetch('/messages/sent', { headers: buildHeaders() });
+            const data2 = await res2.json();
+            if (data2.code === 200 && data2.data) {
+                data2.data.forEach(m => {
+                    const c = contactMap.get(m.receiverId) || { lastMsg: '', time: '', unread: 0 };
+                    if (!c.time || new Date(m.createTime) > new Date(c.time)) {
+                        c.lastMsg = m.content;
+                        c.time = m.createTime;
+                    }
+                    contactMap.set(m.receiverId, c);
+                });
+            }
+        } catch(e) {}
+
+        const ids = Array.from(contactMap.keys()).sort((a, b) => {
+            return new Date(contactMap.get(b).time) - new Date(contactMap.get(a).time);
+        });
+
+        const div = document.getElementById('contact-list');
+        if (ids.length === 0) {
+            div.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:40px 0;font-size:13px;">暂无消息</div>';
+            return;
+        }
+
+        const html = [];
+        for (const id of ids) {
+            const info = await getUserInfo(parseInt(id));
+            const convo = contactMap.get(id);
+            const avatarHtml = info.avatar ? `<img src="${esc(info.avatar)}">` : '<span class="placeholder">👤</span>';
+            const lastMsgPreview = convo.lastMsg.startsWith('[SHARE]') ? '📄 分享了文章' : convo.lastMsg;
+            html.push(`
+                    <div class="contact ${currentContactId === parseInt(id) ? 'active' : ''}" onclick="openChat(${id})">
+                        <div class="avatar">${avatarHtml}</div>
+                        <div class="info">
+                            <div class="name">${esc(info.name)}</div>
+                            <div class="last-msg">${esc(lastMsgPreview)}</div>
+                        </div>
+                        ${convo.unread > 0 ? `<span class="unread">${convo.unread}</span>` : ''}
+                    </div>`);
+        }
+        div.innerHTML = html.join('');
+    }
+
+    /**
+     * 打开聊天窗口
+     * 标记对方发给我的所有消息为已读
+     */
+    async function openChat(contactId) {
+        currentContactId = parseInt(contactId);
+        const info = await getUserInfo(currentContactId);
+        const avatarHtml = info.avatar ? `<img src="${esc(info.avatar)}">` : '<span>👤</span>';
+
+        // 标记所有对方发来的消息为已读
+        fetch(`/messages/read-all?otherUserId=${currentContactId}`, {
+            method: 'PUT',
+            headers: buildHeaders()
+        }).then(() => {
+            loadContacts();  // 刷新联系人列表，未读角标消失
+        });
+
+        fetch(`/messages/conversation?otherUserId=${currentContactId}`, { headers: buildHeaders() })
+            .then(res => res.json())
+            .then(data => {
+                const area = document.getElementById('chat-area');
+                if (data.code === 200 && data.data) {
+                    const msgs = data.data;
+                    area.innerHTML = `
+                            <div class="chat-header">
+                                <div class="info">
+                                    <div class="avatar">${avatarHtml}</div>
+                                    <span class="name">${esc(info.name)}</span>
+                                </div>
+                            </div>
+                            <div class="chat-messages">
+                                ${msgs.length > 0 ? msgs.map(m => renderMessage(m)).join('') : '<div class="no-chat">暂无消息</div>'}
+                            </div>
+                            <div class="chat-input">
+                                <input type="text" id="chat-input" placeholder="输入消息..." onkeypress="if(event.key==='Enter')sendMsg()">
+                                <button onclick="sendMsg()">发送</button>
+                            </div>`;
+                    const msgDiv = area.querySelector('.chat-messages');
+                    msgDiv.scrollTop = msgDiv.scrollHeight;
+                }
+            });
+    }
+
+    /**
+     * 渲染单条消息
+     */
+    function renderMessage(m) {
+        const isSent = m.senderId === myId;
+        let bubbleHtml = '';
+
+        if (m.content && m.content.startsWith('[SHARE]')) {
+            const parts = m.content.substring(7).split('|');
+            const articleId = parseInt(parts[0]);
+            const result = parts[1] || '';
+            bubbleHtml = `
+                    <div class="share-card" onclick="goToArticle(${articleId})">
+                        <div class="share-label">📄 分享文章</div>
+                        <div class="share-title">${esc(result)}</div>
+                        <div class="share-hint">点击查看文章 #${articleId} →</div>
+                    </div>`;
+        } else {
+            bubbleHtml = `<div class="bubble">${esc(m.content)}</div>`;
+        }
+
+        return `<div class="msg ${isSent ? 'sent' : 'received'}">
+                <div>
+                    ${bubbleHtml}
+                    <div class="time">${(m.createTime || '').substring(0, 16)}</div>
+                </div>
+            </div>`;
+    }
+
+    function goToArticle(articleId) {
+        window.location.href = '/article.html?id=' + articleId;
+    }
+
+    function sendMsg() {
+        if (!token) { alert('请先登录'); location.href = '/login.html'; return; }
+        if (!currentContactId) return;
+        const content = document.getElementById('chat-input').value.trim();
+        if (!content) return;
+        fetch('/messages', {
+            method: 'POST',
+            headers: buildHeaders('application/json'),
+            body: JSON.stringify({ receiverId: currentContactId, content })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    openChat(currentContactId);
+                } else {
+                    alert(data.message || '发送失败');
+                }
+            });
+    }
+
+    function esc(t) { if (!t) return ''; return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    loadContacts();
+    const urlParams = new URLSearchParams(window.location.search);
+    const receiver = urlParams.get('receiver');
+    if (receiver) openChat(parseInt(receiver));
+</script>
+</body>
+</html>

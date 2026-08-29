@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设置</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, 'PingFang SC', sans-serif; background: #f5f7fa; min-height: 100vh; }
+        .topbar { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .topbar a { color: #fff; text-decoration: none; font-size: 14px; }
+        .container { max-width: 600px; margin: 28px auto; padding: 0 20px; }
+        .card { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .card h2 { font-size: 16px; margin-bottom: 16px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px; color: #1e293b; }
+        .avatar-section { text-align: center; margin-bottom: 16px; }
+        .avatar-preview { width: 100px; height: 100px; border-radius: 50%; background: #e2e8f0; margin: 0 auto 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+        .avatar-preview .placeholder { font-size: 40px; color: #94a3b8; }
+        .card input[type="text"], .card input[type="password"] { width: 100%; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 12px; font-size: 14px; outline: none; box-sizing: border-box; }
+        .card input:focus { border-color: #6366f1; }
+        .card button { padding: 10px 20px; background: #6366f1; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; margin-right: 8px; }
+        .card button.btn-danger { background: #ef4444; }
+        .card input[type="file"] { margin-bottom: 12px; font-size: 13px; }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <a href="/dashboard.html">← 返回个人中心</a>
+    <span>⚙️ 设置</span>
+</div>
+<div class="container">
+    <div class="card">
+        <h2>头像</h2>
+        <div class="avatar-section">
+            <div class="avatar-preview" id="avatar-preview">
+                <span class="placeholder" id="avatar-placeholder">👤</span>
+                <img id="avatar-img" src="" alt="头像" style="display:none;">
+            </div>
+        </div>
+        <input type="file" id="avatar-file" accept="image/*" onchange="previewAvatar()">
+        <button onclick="uploadAvatar()">上传头像</button>
+    </div>
+    <div class="card">
+        <h2>修改昵称</h2>
+        <input type="text" id="nickname-input" placeholder="输入新昵称">
+        <button onclick="updateNickname()">保存昵称</button>
+    </div>
+    <div class="card">
+        <h2>修改密码</h2>
+        <input type="password" id="old-password" placeholder="旧密码">
+        <input type="password" id="new-password" placeholder="新密码（至少6位）">
+        <button onclick="updatePassword()">修改密码</button>
+    </div>
+    <div class="card">
+        <h2>危险操作</h2>
+        <button class="btn-danger" onclick="deleteAccount()">注销账号</button>
+    </div>
+</div>
+<script>
+    const token = localStorage.getItem('token') || '';
+
+    function buildHeaders(contentType) {
+        const headers = {};
+        if (contentType) headers['Content-Type'] = contentType;
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        return headers;
+    }
+
+    /**
+     * 压缩图片
+     * 使用 Canvas 将图片压缩到最大 200x200 像素，并转为 JPEG 格式
+     * 这样可以大幅减少 Base64 长度
+     */
+    function compressImage(file, maxWidth, maxHeight, quality) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    // 计算缩放比例
+                    let width = img.width;
+                    let height = img.height;
+                    if (width > maxWidth) {
+                        height = height * (maxWidth / width);
+                        width = maxWidth;
+                    }
+                    if (height > maxHeight) {
+                        width = width * (maxHeight / height);
+                        height = maxHeight;
+                    }
+                    // 创建 Canvas 并绘制压缩后的图片
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    // 转为 JPEG Base64
+                    const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
+                    resolve(compressedBase64);
+                };
+                img.onerror = reject;
+                img.src = e.target.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
+
+    /**
+     * 预览头像（压缩后预览）
+     */
+    function previewAvatar() {
+        const file = document.getElementById('avatar-file').files[0];
+        if (!file) return;
+        compressImage(file, 200, 200, 0.7).then(compressedBase64 => {
+            document.getElementById('avatar-img').src = compressedBase64;
+            document.getElementById('avatar-img').style.display = 'block';
+            document.getElementById('avatar-placeholder').style.display = 'none';
+        });
+    }
+
+    /**
+     * 上传头像（压缩后上传）
+     */
+    function uploadAvatar() {
+        const file = document.getElementById('avatar-file').files[0];
+        if (!file) { alert('请先选择图片'); return; }
+        compressImage(file, 200, 200, 0.7).then(compressedBase64 => {
+            fetch('/users/avatar', {
+                method: 'PUT',
+                headers: buildHeaders('application/json'),
+                body: JSON.stringify({ avatar: compressedBase64 })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    alert(data.message || (data.code === 200 ? '头像更新成功' : '头像更新失败'));
+                })
+                .catch(() => alert('网络错误'));
+        });
+    }
+
+    function updateNickname() {
+        const nickname = document.getElementById('nickname-input').value.trim();
+        if (!nickname) { alert('昵称不能为空'); return; }
+        fetch('/users/nickname', {
+            method: 'PUT',
+            headers: buildHeaders('application/json'),
+            body: JSON.stringify({ nickname: nickname })
+        })
+            .then(res => res.json())
+            .then(data => alert(data.message || '昵称修改成功'))
+            .catch(() => alert('网络错误'));
+    }
+
+    function updatePassword() {
+        const oldPassword = document.getElementById('old-password').value;
+        const newPassword = document.getElementById('new-password').value;
+        if (!oldPassword || !newPassword || newPassword.length < 6) {
+            alert('请填写完整，新密码至少6位');
+            return;
+        }
+        fetch('/users/password', {
+            method: 'PUT',
+            headers: buildHeaders('application/json'),
+            body: JSON.stringify({ oldPassword: oldPassword, newPassword: newPassword })
+        })
+            .then(res => res.json())
+            .then(data => alert(data.message || '密码修改成功'))
+            .catch(() => alert('网络错误'));
+    }
+
+    function deleteAccount() {
+        if (!confirm('确认注销账号？此操作不可恢复！')) return;
+        fetch('/users/account', { method: 'DELETE', headers: buildHeaders() })
+            .then(res => res.json())
+            .then(data => {
+                alert(data.message || '账号已注销');
+                localStorage.clear();
+                location.href = '/';
+            })
+            .catch(() => alert('网络错误'));
+    }
+</script>
+</body>
+</html>

@@ -9,6 +9,10 @@ import io.jsonwebtoken.SignatureAlgorithm;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 //负责生成和验证jwt令牌
+/**
+ * JWT 工具类
+ * 负责生成和解析 JWT
+ */
 public class JWTUtil {
 
     // 密钥，用于签名。实际项目应写在配置文件里，这里先硬编码方便学习
@@ -20,7 +24,7 @@ public class JWTUtil {
     );
 
     // 过期时间：1小时（单位：毫秒）
-    private static final long EXPIRE_TIME=10000*60*60;
+    private static final long EXPIRE_TIME=10000*60*60*24;
 
     /**
      * 生成 JWT 令牌
@@ -34,7 +38,7 @@ public class JWTUtil {
         Date expiration=new Date(now.getTime()+EXPIRE_TIME);
         //构建jwt
         String token =Jwts.builder()
-                .subject(userId.toString())           // 主题，存用户ID
+                .subject(String.valueOf(userId))   // 注意：转为 String           // 主题，存用户ID
                 .claim("username", username)          // 自定义字段，存用户名
                 .issuedAt(now)                        // 签发时间
                 .expiration(expiration)               // 过期时间
@@ -58,14 +62,25 @@ public class JWTUtil {
                     .getPayload();              // 获取载荷（我们存的数据）
         } catch (Exception e) {
             // 任何异常（过期、签名不对等）都返回 null
+            System.err.println("JWT 解析失败：" + e.getMessage());
             return null;
         }
     }
 //    从 JWT 中获取用户 ID
     public static Integer getUserId(Claims claims) {
         if (claims == null) return null;
-        return Integer.parseInt(claims.getSubject());
+        // JWT subject 存的是 userId，类型是 String
+        String subject = claims.getSubject();
+        if (subject == null) return null;
+        try {
+            return Integer.parseInt(subject);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
+    /**
+     * 从 Claims 获取 username
+     */
     public static String getUsername(Claims claims) {
         if (claims == null) return null;
         return claims.get("username", String.class);

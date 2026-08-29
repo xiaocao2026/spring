@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文章详情</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, 'PingFang SC', sans-serif; background: #f5f7fa; }
+        .topbar { background: linear-gradient(135deg,#6366f1,#8b5cf6); color: #fff; padding: 14px 32px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .topbar a { color: #fff; text-decoration: none; font-size: 14px; }
+        .nav-user-info { display: flex; align-items: center; gap: 8px; }
+        .nav-user-avatar { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.3); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .nav-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .nav-user-avatar .placeholder { font-size: 16px; color: #fff; }
+        .container { max-width: 800px; margin: 28px auto; padding: 0 20px; }
+        .card { background: #fff; border-radius: 12px; padding: 28px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .card h1 { font-size: 24px; margin-bottom: 12px; color: #1e293b; }
+        .author-row { display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 10px; }
+        .author-row .avatar { width: 36px; height: 36px; border-radius: 50%; background: #e2e8f0; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .author-row .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .author-row .avatar .placeholder { font-size: 16px; color: #94a3b8; }
+        .author-row .name { color: #6366f1; font-size: 14px; font-weight: 500; }
+        .meta { font-size: 13px; color: #94a3b8; margin-bottom: 18px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+        .meta .icon-btn { background: none; border: none; cursor: pointer; font-size: 14px; color: #64748b; }
+        .meta .icon-btn.liked { color: #ef4444; }
+        .content { font-size: 15px; line-height: 1.8; color: #1e293b; white-space: pre-wrap; word-break: break-word; }
+        /* 评论 */
+        .comment-item { padding: 14px 0; border-bottom: 1px dashed #f1f5f9; }
+        .comment-header { display: flex; align-items: center; gap: 8px; }
+        .comment-header .avatar { width: 28px; height: 28px; border-radius: 50%; background: #e2e8f0; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .comment-header .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .comment-header .avatar .placeholder { font-size: 12px; color: #94a3b8; }
+        .comment-user { font-size: 13px; font-weight: 600; color: #6366f1; cursor: pointer; }
+        .comment-content { font-size: 14px; margin-top: 6px; margin-left: 36px; }
+        .comment-actions { margin-left: 36px; margin-top: 4px; }
+        .comment-replies { margin-left: 36px; padding-left: 14px; border-left: 2px solid #e2e8f0; }
+        .reply-btn, .delete-btn { font-size: 11px; background: none; border: none; cursor: pointer; margin-right: 8px; color: #94a3b8; }
+        .delete-btn { color: #ef4444; }
+        .comment-input-area { display: flex; gap: 10px; margin-top: 16px; }
+        .comment-input-area input { flex: 1; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; outline: none; font-size: 14px; }
+        .comment-input-area button { padding: 10px 20px; background: #6366f1; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+        .share-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 300; justify-content: center; align-items: center; }
+        .share-modal { background: #fff; border-radius: 12px; padding: 24px; width: 90%; max-width: 420px; max-height: 70vh; overflow-y: auto; }
+        .share-modal h4 { margin-bottom: 16px; }
+        .share-friend { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+        .share-modal .actions { display: flex; gap: 10px; margin-top: 16px; }
+        .share-modal .actions button { padding: 8px 16px; border: 1px solid #e2e8f0; background: #fff; border-radius: 6px; cursor: pointer; }
+        .share-modal .actions button.primary { background: #6366f1; color: #fff; border-color: #6366f1; }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <a href="/">← 返回首页</a>
+    <span id="nav-user"></span>
+</div>
+<div class="container">
+    <div class="card" id="article-card"><p style="color:#94a3b8;">加载中...</p></div>
+    <div class="card">
+        <h3 style="margin-bottom:14px;">💬 评论</h3>
+        <div id="comment-list"></div>
+        <div class="comment-input-area">
+            <input type="text" id="comment-input" placeholder="写评论...">
+            <button onclick="addComment()">发表</button>
+        </div>
+    </div>
+</div>
+<div class="share-overlay" id="share-overlay">
+    <div class="share-modal">
+        <h4>📤 分享给好友</h4>
+        <div id="share-friend-list"></div>
+        <div class="actions">
+            <button onclick="closeShare()">取消</button>
+            <button class="primary" onclick="confirmShare()">确认分享</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const articleId = urlParams.get('id');
+    const token = localStorage.getItem('token') || '';
+    const username = localStorage.getItem('username') || '';
+    let replyToId = null;
+    let liked = false;
+    let articleData = null;
+    let selectedFriends = [];
+
+    function buildHeaders(ct) { const h = {}; if (ct) h['Content-Type'] = ct; if (token) h['Authorization'] = 'Bearer ' + token; return h; }
+    function getMyId() { try { return parseInt(JSON.parse(atob(token.split('.')[1])).sub); } catch(e) { return null; } }
+
+    /**
+     * 渲染顶栏用户信息（头像+昵称）
+     */
+    function renderNav() {
+        const nav = document.getElementById('nav-user');
+        if (username && token) {
+            const myId = getMyId();
+            fetch(`/users/${myId}`, { headers: buildHeaders() })
+                .then(res => res.json())
+                .then(data => {
+                    let avatarHtml = '';
+                    if (data.code === 200 && data.data && data.data.avatar && data.data.avatar.length > 0) {
+                        avatarHtml = `<img src="${esc(data.data.avatar)}" alt="头像">`;
+                    } else {
+                        avatarHtml = '<span class="placeholder">👤</span>';
+                    }
+                    nav.innerHTML = `
+                            <a href="/dashboard.html" class="nav-user-info">
+                                <span class="nav-user-avatar">${avatarHtml}</span>
+                                <span>${esc(username)}</span>
+                            </a>
+                            <a href="/messages.html">💬 消息</a>
+                            <a href="#" onclick="logout()">退出</a>`;
+                })
+                .catch(() => {
+                    nav.innerHTML = `<a href="/dashboard.html">👤 ${esc(username)}</a><a href="/messages.html">💬 消息</a><a href="#" onclick="logout()">退出</a>`;
+                });
+        } else {
+            nav.innerHTML = `<a href="/login.html">登录</a>`;
+        }
+    }
+    function logout() { localStorage.clear(); location.href = '/'; }
+
+    function loadArticle() {
+        fetch(`/public/articles/${articleId}`, { headers: buildHeaders() })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200 && data.data) {
+                    articleData = data.data;
+                    renderCard();
+                    if (token) checkLikeStatus();
+                } else {
+                    document.getElementById('article-card').innerHTML = `<p style="color:#ef4444;">${data.message || '文章不存在'}</p>`;
+                }
+            });
+    }
+
+    /**
+     * 渲染文章卡片
+     * 作者头像：有头像显示图片，无头像显示默认占位
+     */
+    function renderCard() {
+        const a = articleData;
+        const avatarHtml = a.authorAvatar && a.authorAvatar.length > 0
+            ? `<img src="${esc(a.authorAvatar)}" alt="头像">`
+            : '<span class="placeholder">👤</span>';
+        document.getElementById('article-card').innerHTML = `
+                <h1>${esc(a.title)}</h1>
+                <div class="author-row" onclick="location.href='/user.html?id=${a.userId}'">
+                    <div class="avatar">${avatarHtml}</div>
+                    <span class="name">✍️ ${esc(a.authorName || ('用户' + a.userId))}</span>
+                </div>
+                <div class="meta">
+                    <span>👁 ${a.viewCount || 0}</span>
+                    <button class="icon-btn ${liked ? 'liked' : ''}" onclick="like()">${liked ? '❤️' : '🤍'} ${a.likeCount || 0}</button>
+                    <span>💬 ${a.commentCount || 0}</span>
+                    <span>📤 ${a.shareCount || 0}</span>
+                    <button class="icon-btn" onclick="openShare()">📤 分享</button>
+                    <span>🕐 ${(a.createTime || '').substring(0, 16)}</span>
+                </div>
+                <div class="content">${esc(a.content || '')}</div>`;
+    }
+
+    function checkLikeStatus() {
+        fetch(`/articles/${articleId}/like/status`, { headers: buildHeaders() })
+            .then(res => res.json()).then(data => {
+            if (data.code === 200 && data.data) { liked = data.data.liked; renderCard(); }
+        });
+    }
+
+    function like() {
+        if (!token) { alert('请先登录'); location.href = '/login.html'; return; }
+        fetch(`/articles/${articleId}/like`, { method: 'POST', headers: buildHeaders() })
+            .then(res => res.json()).then(data => {
+            if (data.code === 200) {
+                liked = data.data.liked;
+                if (articleData) articleData.likeCount = liked ? (articleData.likeCount || 0) + 1 : Math.max((articleData.likeCount || 0) - 1, 0);
+                renderCard();
+            }
+        });
+    }
+
+    function loadComments() {
+        fetch(`/articles/${articleId}/comments`)
+            .then(res => res.json())
+            .then(data => {
+                const list = document.getElementById('comment-list');
+                if (data.code === 200 && data.data && data.data.length > 0) {
+                    list.innerHTML = data.data.map(c => renderComment(c)).join('');
+                } else list.innerHTML = '<p style="color:#94a3b8;font-size:13px;">暂无评论</p>';
+            });
+    }
+
+    /**
+     * 渲染评论（含评论者头像）
+     */
+    function renderComment(c) {
+        const avatarHtml = c.avatar && c.avatar.length > 0
+            ? `<img src="${esc(c.avatar)}" alt="头像">`
+            : '<span class="placeholder">👤</span>';
+        const replies = c.replies && c.replies.length
+            ? `<div class="comment-replies">${c.replies.map(renderComment).join('')}</div>`
+            : '';
+        return `<div class="comment-item">
+                <div class="comment-header">
+                    <div class="avatar">${avatarHtml}</div>
+                    <span class="comment-user" onclick="location.href='/user.html?id=${c.userId}'">${esc(c.username || ('用户' + c.userId))}</span>
+                </div>
+                <div class="comment-content">${esc(c.content)}</div>
+                <div class="comment-actions">
+                    <button class="reply-btn" onclick="replyTo(${c.id})">回复</button>
+                    <button class="delete-btn" onclick="delComment(${c.id})">删除</button>
+                </div>
+                ${replies}</div>`;
+    }
+
+    function replyTo(id) { replyToId = id; document.getElementById('comment-input').placeholder = '回复 #' + id + '...'; document.getElementById('comment-input').focus(); }
+
+    function addComment() {
+        if (!token) { alert('请先登录'); location.href = '/login.html'; return; }
+        const content = document.getElementById('comment-input').value.trim();
+        if (!content) return;
+        const body = { content };
+        if (replyToId) body.parentId = replyToId;
+        fetch(`/articles/${articleId}/comments`, { method: 'POST', headers: buildHeaders('application/json'), body: JSON.stringify(body) })
+            .then(res => res.json()).then(data => {
+            if (data.code === 200) {
+                document.getElementById('comment-input').value = '';
+                replyToId = null;
+                if (articleData) articleData.commentCount = (articleData.commentCount || 0) + 1;
+                renderCard();
+                loadComments();
+            } else alert(data.message || '评论失败');
+        });
+    }
+
+    function delComment(id) {
+        if (!token) return;
+        if (!confirm('确认删除？')) return;
+        fetch(`/comments/${id}`, { method: 'DELETE', headers: buildHeaders() })
+            .then(res => res.json()).then(data => {
+            if (data.code === 200 && articleData) articleData.commentCount = Math.max((articleData.commentCount || 0) - 1, 0);
+            renderCard();
+            loadComments();
+        });
+    }
+
+    function openShare() {
+        if (!token) { alert('请先登录'); location.href = '/login.html'; return; }
+        selectedFriends = [];
+        const myId = getMyId();
+        Promise.all([
+            fetch(`/users/${myId}/following`, { headers: buildHeaders() }).then(r => r.json()),
+            fetch(`/users/${myId}/followers`, { headers: buildHeaders() }).then(r => r.json())
+        ]).then(([followingData, followersData]) => {
+            const friendMap = new Map();
+            if (followingData.code === 200 && followingData.data) followingData.data.forEach(u => friendMap.set(u.id, u.nickname || u.username));
+            if (followersData.code === 200 && followersData.data) followersData.data.forEach(u => friendMap.set(u.id, u.nickname || u.username));
+            const list = document.getElementById('share-friend-list');
+            if (friendMap.size > 0) {
+                list.innerHTML = Array.from(friendMap.entries()).map(([id, name]) => `
+                        <div class="share-friend">
+                            <input type="checkbox" id="friend-${id}" value="${id}" onchange="toggleFriend(${id})">
+                            <label for="friend-${id}">${esc(name)}（用户${id}）</label>
+                        </div>`).join('');
+            } else list.innerHTML = '<p style="color:#94a3b8;">暂无好友可分享</p>';
+            document.getElementById('share-overlay').style.display = 'flex';
+        });
+    }
+
+    function toggleFriend(id) {
+        if (selectedFriends.includes(id)) selectedFriends = selectedFriends.filter(f => f !== id);
+        else selectedFriends.push(id);
+    }
+    function closeShare() { document.getElementById('share-overlay').style.display = 'none'; }
+
+    function confirmShare() {
+        if (selectedFriends.length === 0) { alert('请至少选择一位好友'); return; }
+        fetch(`/articles/${articleId}/share`, {
+            method: 'POST',
+            headers: buildHeaders('application/json'),
+            body: JSON.stringify({ targetUserIds: selectedFriends })
+        })
+            .then(res => res.json())
+            .then(data => {
+                alert(data.message || (data.code === 200 ? '分享成功' : '分享失败'));
+                if (data.code === 200 && data.data && data.data.failList && data.data.failList.length > 0) {
+                    alert('部分分享失败：\n' + data.data.failList.join('\n'));
+                }
+                closeShare();
+            });
+    }
+
+    function esc(t) { if (!t) return ''; return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;'); }
+
+    renderNav();
+    loadArticle();
+    loadComments();
+</script>
+</body>
+</html>

@@ -5,7 +5,9 @@ import com.example.day1.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
-
+/**
+ * 用户业务逻辑层
+ */
 @Service
 public class UserService {
     @Autowired
@@ -21,7 +23,7 @@ public class UserService {
      */
     public User register(String username, String password, String nickname) {
         // 先检查用户名是否已存在
-        User exist = userMapper.selectByUsername(username);
+        User exist = userMapper.findByUsername(username);
         if (exist != null) {
             return null;  // 用户名已存在
         }
@@ -32,7 +34,8 @@ public class UserService {
         // 密码加密存储！绝不能存明文
         user.setPassword(encoder.encode(password));
         user.setNickname(nickname);
-
+        user.setRole(1);  // 默认普通用户
+        user.setFollowListVisible(1);  // 默认公开
         userMapper.insert(user);
         return user;
     }
@@ -43,7 +46,7 @@ public class UserService {
      * @return 验证成功返回用户对象，失败返回 null
      */
     public User login(String username, String password) {
-        User user = userMapper.selectByUsername(username);
+        User user = userMapper.findByUsername(username);
         if (user == null) {
             return null;  // 用户不存在
         }
@@ -56,11 +59,52 @@ public class UserService {
         return null;  // 密码错误
     }
     /**
-     * 根据ID查找用户
+     * 按ID查用户公开信息（不含密码）
      */
-    public User selectById(Integer id) {
-        // 暂时简单实现，后面可以加缓存
-        return null;  // 如果需要可以通过其他方式实现
+    public User  findPublicProfile(Integer id) {
+        return userMapper.findById(id);
+    }
+    /**
+     * 更新关注列表可见性
+     */
+    public void updateFollowListVisible(Integer userId, Integer visible) {
+        userMapper.updateFollowListVisible(userId, visible);
+    }
+    /**
+     * 更新头像
+     */
+    public void updateAvatar(Integer userId, String avatar) {
+        userMapper.updateAvatar(userId, avatar);
     }
 
+    /**
+     * 更新昵称
+     */
+    public void updateNickname(Integer userId, String nickname) {
+        userMapper.updateNickname(userId, nickname);
+    }
+
+    /**
+     * 修改密码
+     * @return 是否修改成功
+     */
+    public boolean updatePassword(Integer userId, String oldPassword, String newPassword) {
+        User user = userMapper.findById(userId);
+        if (user == null) {
+            return false;
+        }
+        // 验证旧密码
+        if (!encoder.matches(oldPassword, user.getPassword())) {
+            return false;
+        }
+        userMapper.updatePassword(userId, encoder.encode(newPassword));
+        return true;
+    }
+
+    /**
+     * 注销账号
+     */
+    public void deleteAccount(Integer userId) {
+        userMapper.deleteAccount(userId);
+    }
 }

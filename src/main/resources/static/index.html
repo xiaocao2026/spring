@@ -3,332 +3,186 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>博客系统 - 演示页面</title>
+    <title>博客 - 首页</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; background: #f5f5f5; }
-        .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-        h2 { margin-bottom: 15px; color: #333; }
-        input, textarea { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
-        textarea { height: 100px; resize: vertical; }
-        button { padding: 10px 20px; background: #1890ff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin-right: 10px; margin-bottom: 5px; }
-        button:hover { background: #40a9ff; }
-        button.danger { background: #ff4d4f; }
-        button.danger:hover { background: #ff7875; }
-        .article-item { border-bottom: 1px solid #eee; padding: 15px 0; }
-        .article-item:last-child { border-bottom: none; }
-        .article-title { font-size: 18px; font-weight: bold; color: #333; }
-        .article-content { color: #666; margin-top: 8px; }
-        .article-time { color: #999; font-size: 12px; margin-top: 5px; }
-        .info { background: #e6f7ff; padding: 10px; border-radius: 4px; margin-bottom: 10px; }
-        #login-section, #register-section { display: block; }
-        #main-section { display: none; }
-        .token-display { background: #f0f0f0; padding: 8px; border-radius: 4px; font-size: 11px; word-break: break-all; margin: 10px 0; color: #666; }
-        .welcome { font-size: 16px; color: #333; margin-bottom: 10px; }
-        .welcome strong { color: #1890ff; }
-        .empty-hint { color: #999; text-align: center; padding: 20px; }
-        .log-item { padding: 8px 5px; border-bottom: 1px solid #f0f0f0; font-size: 13px; color: #555; }
+        body { font-family: -apple-system, 'PingFang SC', sans-serif; background: #f5f7fa; min-height: 100vh; }
+        .topbar { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .topbar .logo { font-size: 20px; font-weight: 700; cursor: pointer; }
+        .topbar nav { display: flex; gap: 16px; align-items: center; }
+        .topbar nav a { color: #fff; text-decoration: none; font-size: 14px; padding: 6px 12px; border-radius: 6px; transition: background 0.2s; }
+        .topbar nav a:hover { background: rgba(255,255,255,0.2); }
+        .nav-user-info { display: flex; align-items: center; gap: 8px; }
+        .nav-user-avatar { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.3); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .nav-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .nav-user-avatar .placeholder { font-size: 16px; color: #fff; }
+        .container { max-width: 860px; margin: 28px auto; padding: 0 20px; }
+        .search-bar { display: flex; gap: 12px; margin-bottom: 20px; }
+        .search-bar input { flex: 1; padding: 12px 16px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 14px; outline: none; }
+        .search-bar button { padding: 12px 24px; background: #6366f1; color: #fff; border: none; border-radius: 10px; cursor: pointer; }
+        .sort-bar { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .sort-bar button { padding: 8px 16px; border: 1px solid #e2e8f0; background: #fff; border-radius: 20px; cursor: pointer; font-size: 13px; color: #64748b; }
+        .sort-bar button.active { background: #6366f1; color: #fff; border-color: #6366f1; }
+        .article-card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: box-shadow 0.2s; }
+        .article-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+        .article-card .title { font-size: 18px; font-weight: 600; cursor: pointer; margin-bottom: 8px; }
+        .article-card .preview { font-size: 14px; color: #64748b; cursor: pointer; }
+        .article-card .meta { font-size: 12px; color: #94a3b8; margin-top: 12px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+        .author-info { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+        .author-avatar { width: 24px; height: 24px; border-radius: 50%; background: #e2e8f0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .author-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .author-avatar .placeholder { font-size: 10px; color: #94a3b8; }
+        .author-info .name { color: #6366f1; font-weight: 500; }
+        .empty { text-align: center; color: #94a3b8; padding: 60px 0; }
+        .pagination { display: flex; justify-content: center; gap: 8px; margin: 24px 0; }
+        .pagination button { padding: 8px 16px; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; cursor: pointer; }
+        .pagination button.active { background: #6366f1; color: #fff; border-color: #6366f1; }
     </style>
 </head>
 <body>
-<!-- ========== 登录区域 ========== -->
-<div id="login-section" class="card">
-    <h2>登录</h2>
-    <input type="text" id="login-username" placeholder="用户名">
-    <input type="password" id="login-password" placeholder="密码">
-    <button onclick="login()">登录</button>
-    <button onclick="showRegister()">没有账号？去注册</button>
-    <p style="margin-top:10px;color:#999;font-size:13px;">提示：如果还没有账号，请先注册。</p>
+<div class="topbar">
+    <div class="logo" onclick="location.href='/'">📝 博客</div>
+    <nav id="nav"></nav>
 </div>
-
-<!-- ========== 注册区域（默认隐藏） ========== -->
-<div id="register-section" class="card" style="display:none;">
-    <h2>注册</h2>
-    <input type="text" id="reg-username" placeholder="用户名（登录用）">
-    <input type="password" id="reg-password" placeholder="密码（至少6位）">
-    <input type="text" id="reg-nickname" placeholder="昵称（可选）">
-    <button onclick="register()">注册</button>
-    <button onclick="showLogin()">已有账号？去登录</button>
+<div class="container">
+    <div class="search-bar">
+        <input type="text" id="keyword" placeholder="搜索公开文章..." onkeypress="if(event.key==='Enter')doSearch()">
+        <button onclick="doSearch()">搜索</button>
+    </div>
+    <div class="sort-bar">
+        <button data-sort="time" class="active" onclick="changeSort('time')">🕐 最新发布</button>
+        <button data-sort="view" onclick="changeSort('view')">👁 最多浏览</button>
+        <button data-sort="like" onclick="changeSort('like')">👍 最多点赞</button>
+        <button data-sort="share" onclick="changeSort('share')">📤 最多分享</button>
+        <button data-sort="composite" onclick="changeSort('composite')">⭐ 综合排序</button>
+    </div>
+    <div id="article-list"></div>
+    <div class="pagination" id="pagination"></div>
 </div>
-
-<!-- ========== 主区域（登录后显示） ========== -->
-<div id="main-section">
-    <!-- 用户信息 -->
-    <div class="card">
-        <h2>欢迎回来</h2>
-        <div class="welcome">当前用户：<strong id="current-user"></strong></div>
-        <div class="info" id="system-info">加载中...</div>
-        <button onclick="logout()">退出登录</button>
-    </div>
-
-    <!-- 发布文章 -->
-    <div class="card">
-        <h2>发布文章</h2>
-        <input type="text" id="article-title" placeholder="请输入文章标题">
-        <textarea id="article-content" placeholder="请输入文章内容"></textarea>
-        <button onclick="createArticle()">发布</button>
-    </div>
-
-    <!-- 文章列表 -->
-    <div class="card">
-        <h2>文章列表</h2>
-        <button onclick="loadArticles()">刷新列表</button>
-        <div id="article-list">
-            <div class="empty-hint">点击"刷新列表"加载文章</div>
-        </div>
-    </div>
-
-    <!-- 操作日志 -->
-    <div class="card">
-        <h2>最近操作日志</h2>
-        <button onclick="loadLogs()">刷新日志</button>
-        <p style="font-size:12px;color:#999;">（发布/修改/删除文章后会产生日志）</p>
-        <div id="log-list">
-            <div class="empty-hint">暂无日志</div>
-        </div>
-    </div>
-</div>
-
 <script>
-    let token = '';
-    let currentUsername = '';
+    const token = localStorage.getItem('token') || '';
+    const username = localStorage.getItem('username') || '';
+    let currentPage = 1;
+    let currentSort = 'time';
+    const pageSize = 10;
 
-    // ========== 登录 ==========
-    function login() {
-        const username = document.getElementById('login-username').value.trim();
-        const password = document.getElementById('login-password').value;
+    function getMyId() { try { return parseInt(JSON.parse(atob(token.split('.')[1])).sub); } catch(e) { return null; } }
+    function buildHeaders(ct) { const h = {}; if (ct) h['Content-Type'] = ct; if (token) h['Authorization'] = 'Bearer ' + token; return h; }
 
-        if (!username || !password) {
-            alert('请输入用户名和密码');
-            return;
+    function renderNav() {
+        const nav = document.getElementById('nav');
+        if (username && token) {
+            const myId = getMyId();
+            fetch(`/users/${myId}`, { headers: buildHeaders() })
+                .then(res => res.json())
+                .then(data => {
+                    let avatarHtml = '';
+                    if (data.code === 200 && data.data && data.data.avatar && data.data.avatar.length > 0) {
+                        avatarHtml = `<img src="${esc(data.data.avatar)}" alt="头像">`;
+                    } else {
+                        avatarHtml = '<span class="placeholder">👤</span>';
+                    }
+                    nav.innerHTML = `
+                            <a href="/dashboard.html" class="nav-user-info">
+                                <span class="nav-user-avatar">${avatarHtml}</span>
+                                <span>${esc(username)}</span>
+                            </a>
+                            <a href="/messages.html">💬 消息</a>
+                            <a href="#" onclick="logout()">退出</a>`;
+                })
+                .catch(() => {
+                    nav.innerHTML = `<a href="/dashboard.html">👤 ${esc(username)}</a><a href="/messages.html">💬 消息</a><a href="#" onclick="logout()">退出</a>`;
+                });
+        } else {
+            nav.innerHTML = `<a href="/login.html">登录</a><a href="/register.html">注册</a>`;
         }
-
-        fetch('/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password })
-        })
-            .then(res => res.json())
-            .then(data => {
-                if (data.code === 200) {
-                    token = data.data.token;
-                    currentUsername = data.data.username;
-
-                    // 切换到主界面
-                    document.getElementById('login-section').style.display = 'none';
-                    document.getElementById('register-section').style.display = 'none';
-                    document.getElementById('main-section').style.display = 'block';
-
-                    // 显示当前用户名
-                    document.getElementById('current-user').textContent = currentUsername;
-
-                    // 加载数据
-                    loadInfo();
-                    loadArticles();
-                    loadLogs();
-                } else {
-                    alert('登录失败：' + (data.message || '未知错误'));
-                }
-            })
-            .catch(err => {
-                alert('网络错误，请确认后端已启动');
-                console.error(err);
-            });
     }
 
-    // ========== 注册 ==========
-    function register() {
-        const username = document.getElementById('reg-username').value.trim();
-        const password = document.getElementById('reg-password').value;
-        const nickname = document.getElementById('reg-nickname').value.trim();
+    function logout() { localStorage.clear(); location.href = '/'; }
+    function changeSort(sort) { currentSort = sort; document.querySelectorAll('.sort-bar button').forEach(b => b.classList.toggle('active', b.dataset.sort === sort)); loadArticles(); }
 
-        if (!username || !password) {
-            alert('用户名和密码不能为空');
-            return;
-        }
-        if (password.length < 6) {
-            alert('密码至少6位');
-            return;
-        }
-
-        fetch('/register', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                username: username,
-                password: password,
-                nickname: nickname || username
-            })
-        })
-            .then(res => res.json())
-            .then(data => {
-                if (data.code === 200) {
-                    alert('注册成功！请登录');
-                    // 自动填充登录表单
-                    document.getElementById('login-username').value = username;
-                    showLogin();
-                } else {
-                    alert('注册失败：' + (data.message || '未知错误'));
-                }
-            })
-            .catch(err => {
-                alert('网络错误，请确认后端已启动');
-                console.error(err);
-            });
-    }
-
-    function showRegister() {
-        document.getElementById('login-section').style.display = 'none';
-        document.getElementById('register-section').style.display = 'block';
-    }
-
-    function showLogin() {
-        document.getElementById('register-section').style.display = 'none';
-        document.getElementById('login-section').style.display = 'block';
-    }
-
-    function logout() {
-        token = '';
-        currentUsername = '';
-        document.getElementById('main-section').style.display = 'none';
-        document.getElementById('login-section').style.display = 'block';
-        document.getElementById('login-username').value = '';
-        document.getElementById('login-password').value = '';
-    }
-
-    // ========== 工具函数 ==========
-    function headers() {
-        return {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + token
-        };
-    }
-
-    // ========== 加载系统信息 ==========
-    function loadInfo() {
-        fetch(BASE + '/info', { headers: headers() })
-            .then(res => res.json())
-            .then(data => {
-                // 解析 JWT 获取用户名（简单做法）
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                document.getElementById('system-info').innerHTML =
-                    '当前用户：<strong>' + payload.username + '</strong> | ' + JSON.stringify(data);
-            });
-    }
-
-    // ========== 发布文章 ==========
-    function createArticle() {
-        const title = document.getElementById('article-title').value.trim();
-        const content = document.getElementById('article-content').value.trim();
-
-        if (!title) {
-            alert('请输入文章标题');
-            return;
-        }
-
-        fetch('/articles', {
-            method: 'POST',
-            headers: headers(),
-            body: JSON.stringify({ title, content })
-        })
-            .then(res => res.json())
-            .then(data => {
-                if (data.code === 200) {
-                    alert('发布成功！');
-                    document.getElementById('article-title').value = '';
-                    document.getElementById('article-content').value = '';
-                    loadArticles();  // 刷新列表
-                    loadLogs();      // 刷新日志
-                } else {
-                    alert('发布失败：' + (data.message || '未知错误'));
-                }
-            });
-    }
-
-    // ========== 加载文章列表 ==========
     function loadArticles() {
+        fetch(`/public/articles?page=${currentPage}&size=${pageSize}`)
+            .then(res => res.json())
+            .then(data => {
+                let articles = (data.code === 200 && data.data) ? data.data : [];
+                articles = sortArticles(articles, currentSort);
+                renderList(articles);
+            });
+    }
+
+    function sortArticles(articles, sort) {
+        const arr = [...articles];
+        switch (sort) {
+            case 'time': return arr.sort((a,b) => new Date(b.createTime) - new Date(a.createTime));
+            case 'view': return arr.sort((a,b) => (b.viewCount||0) - (a.viewCount||0));
+            case 'like': return arr.sort((a,b) => (b.likeCount||0) - (a.likeCount||0));
+            case 'share': return arr.sort((a,b) => (b.shareCount||0) - (a.shareCount||0));
+            case 'composite': return arr.sort((a,b) => {
+                const sa = (a.viewCount||0)+(a.likeCount||0)*3+(a.shareCount||0)*5+(a.commentCount||0)*2;
+                const sb = (b.viewCount||0)+(b.likeCount||0)*3+(b.shareCount||0)*5+(b.commentCount||0)*2;
+                return sb - sa;
+            });
+            default: return arr;
+        }
+    }
+
+    function renderList(articles) {
         const list = document.getElementById('article-list');
+        if (articles.length > 0) list.innerHTML = articles.map(a => renderCard(a)).join('');
+        else list.innerHTML = '<div class="empty">暂无公开文章</div>';
+        renderPagination();
+    }
 
-        fetch('/articles', { headers: headers() })
+    function renderCard(a) {
+        const authorName = a.authorName || ('用户' + a.userId);
+        const avatarHtml = a.authorAvatar && a.authorAvatar.length > 0
+            ? `<img src="${esc(a.authorAvatar)}" alt="头像">`
+            : '<span class="placeholder">👤</span>';
+        return `
+                <div class="article-card">
+                    <div class="title" onclick="location.href='/article.html?id=${a.id}'">${esc(a.title)}</div>
+                    <div class="preview" onclick="location.href='/article.html?id=${a.id}'">${esc((a.content||'').substring(0,100))}...</div>
+                    <div class="meta">
+                        <span class="author-info" onclick="location.href='/user.html?id=${a.userId}'">
+                            <span class="author-avatar">${avatarHtml}</span>
+                            <span class="name">${esc(authorName)}</span>
+                        </span>
+                        <span>👁 ${a.viewCount||0}</span>
+                        <span>👍 ${a.likeCount||0}</span>
+                        <span>💬 ${a.commentCount||0}</span>
+                        <span>📤 ${a.shareCount||0}</span>
+                        <span>🕐 ${(a.createTime||'').substring(0,10)}</span>
+                    </div>
+                </div>`;
+    }
+
+    function doSearch() {
+        const keyword = document.getElementById('keyword').value.trim();
+        if (!keyword) { loadArticles(); return; }
+        fetch(`/public/search?keyword=${encodeURIComponent(keyword)}`)
             .then(res => res.json())
             .then(data => {
-                if (data.code === 200 && data.data && data.data.length > 0) {
-                    list.innerHTML = data.data.map(a => `
-                            <div class="article-item">
-                                <div class="article-title">${escapeHtml(a.title)} <span style="color:#999;font-size:12px;">(ID:${a.id})</span></div>
-                                <div class="article-content">${escapeHtml(a.content || '(无内容)')}</div>
-                                <div class="article-time">创建时间：${a.createTime || '未知'}</div>
-                                <div class="article-actions">
-                                    <button onclick="deleteArticle(${a.id})" class="danger">删除</button>
-                                </div>
-                            </div>
-                        `).join('');
-                } else {
-                    list.innerHTML = '<div class="empty-hint">暂无文章，快去发布第一篇吧！</div>';
-                }
-            })
-            .catch(() => {
-                list.innerHTML = '<div class="empty-hint">加载失败，请重试</div>';
+                let articles = (data.code === 200 && data.data) ? data.data : [];
+                articles = sortArticles(articles, currentSort);
+                renderList(articles);
+                document.getElementById('pagination').innerHTML = '';
             });
     }
 
-    // ========== 删除文章 ==========
-    function deleteArticle(id) {
-        if (!confirm('确认删除文章（ID=' + id + '）？此操作不可恢复。')) return;
-
-        fetch('/articles/' + id, {
-            method: 'DELETE',
-            headers: headers()
-        })
-            .then(res => res.json())
-            .then(data => {
-                if (data.code === 200) {
-                    alert('删除成功！');
-                    loadArticles();  // 刷新列表
-                    loadLogs();      // 刷新日志（会看到 DELETE 日志）
-                } else {
-                    alert('删除失败：' + (data.message || '未知错误'));
-                }
-            });
+    function renderPagination() {
+        document.getElementById('pagination').innerHTML = `
+                <button onclick="prevPage()" ${currentPage<=1?'disabled':''}>上一页</button>
+                <button class="active">${currentPage}</button>
+                <button onclick="nextPage()">下一页</button>`;
     }
+    function prevPage() { if (currentPage > 1) { currentPage--; loadArticles(); } }
+    function nextPage() { currentPage++; loadArticles(); }
 
-    // ========== 加载操作日志 ==========
-    function loadLogs() {
-        const list = document.getElementById('log-list');
+    function esc(t) { if (!t) return ''; return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;'); }
 
-        fetch('/logs', { headers: headers() })
-            .then(res => res.json())
-            .then(data => {
-                if (data.code === 200 && data.data && data.data.length > 0) {
-                    list.innerHTML = data.data.map(l => `
-                            <div class="log-item">
-                                [${l.createTime || '未知时间'}]
-                                <strong>${escapeHtml(l.action || '未知操作')}</strong>
-                                - ${escapeHtml(l.title || '无标题')}
-                                (操作者: ${escapeHtml(l.operator || '未知')})
-                            </div>
-                        `).join('');
-                } else {
-                    list.innerHTML = '<div class="empty-hint">暂无操作日志。发布或删除文章后，这里会显示操作记录。</div>';
-                }
-            })
-            .catch(() => {
-                list.innerHTML = '<div class="empty-hint">日志加载失败</div>';
-            });
-    }
-
-    // ========== 防XSS：转义HTML特殊字符 ==========
-    function escapeHtml(str) {
-        if (!str) return '';
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
-    }
-
-    // ========== 回车键快捷登录 ==========
-    document.getElementById('login-password').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') login();
-    });
+    renderNav();
+    loadArticles();
 </script>
 </body>
 </html>

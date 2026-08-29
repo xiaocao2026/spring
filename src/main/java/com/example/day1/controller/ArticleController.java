@@ -2,43 +2,120 @@ package com.example.day1.controller;
 
 import com.example.day1.common.Result;
 import com.example.day1.entity.Article;
+import com.example.day1.utils.JWTUtil;
+import io.jsonwebtoken.Claims;
 import com.example.day1.service.ArticleService;
+import com.example.day1.kafka.KafkaProducerService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
-import com.example.day1.kafka.KafkaProducerService;
+import java.util.Map;
 
-
+/**
+ * 文章接口
+ */
 @RestController
 public class ArticleController {
+    @Autowired//帮我注入实现类
+    private ArticleService articleService;
+
     @Autowired
     private KafkaProducerService kafkaProducerService;
 
-    @Autowired//帮我注入实现类
-    private ArticleService articleService;
     /**
      * 从请求中获取当前登录用户的ID
      * JWT 拦截器在校验通过后，会把 userId 和 username 存到 request 属性里
      */
+
     private Integer getCurrentUserId(HttpServletRequest request) {
-        return (Integer) request.getAttribute("userId");
+        Object userId = request.getAttribute("userId");
+        return userId != null ? (Integer) userId : null;
     }
 
     private String getCurrentUsername(HttpServletRequest request) {
-        return (String) request.getAttribute("username");
+        Object username = request.getAttribute("username");
+        return username != null ? (String) username : null;
+    }
+    /**
+     * 手动从请求头解析 token 获取 userId
+     * 用于 /public/** 路径（这些路径被拦截器放行，request 中没有 userId）
+     */
+    private Integer getUserIdFromToken(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            Claims claims = JWTUtil.parseToken(token);
+            if (claims != null) {
+                return JWTUtil.getUserId(claims);
+            }
+        }
+        return null;
+    }
+    // ==================== 公开接口（不需要登录） ====================
+
+    /**
+     * 首页：查公开文章列表
+     * GET /public/articles?page=1&size=10
+     */
+    @GetMapping("/public/articles")
+    public Result<List<Article>> publicArticles(@RequestParam(defaultValue = "1") int page,
+                                                @RequestParam(defaultValue = "10") int size) {
+        return Result.success(articleService.findPublicArticles(page, size));
     }
 
+    /**
+     * 浏览公开文章（浏览量+1）
+     *（含私密文章作者本人可看）
+     *如果请求带了 Authorization 头，拦截器会解析 userId，私密文章作者可看
+     */
+    @GetMapping("/public/articles/{id}")
+    public Result<Article> viewArticle(@PathVariable Integer id, HttpServletRequest request) {
+        // 优先从拦截器写入的属性获取 userId
+        Integer userId = getCurrentUserId(request);
+
+        // 如果拦截器没有写入（因为 /public/** 被放行），手动从 token 解析
+        if (userId == null) {
+            userId = getUserIdFromToken(request);
+        }
+
+        System.out.println("=== viewArticle 收到请求：id=" + id + ", userId=" + userId + " ===");
+
+        Article article = articleService.viewArticle(id, userId);
+        if (article == null) {
+            return Result.error(404, "文章不存在或无权查看");
+        }
+        return Result.success(article);
+    }
+
+    /**
+     * 查某用户公开文章
+     * GET /public/users/{userId}/articles
+     */
+    @GetMapping("/public/users/{userId}/articles")
+    public Result<List<Article>> userPublicArticles(@PathVariable Integer userId,
+                                                    @RequestParam(defaultValue = "1") int page,
+                                                    @RequestParam(defaultValue = "10") int size) {
+        return Result.success(articleService.findPublicArticlesByUserId(userId, page, size));
+    }
+
+    /**
+     * 搜索公开文章
+     * GET /public/search?keyword=xxx
+     */
+    @GetMapping("/public/search")
+    public Result<List<Article>> search(@RequestParam String keyword) {
+        return Result.success(articleService.searchPublicArticles(keyword));
+    }
+
+    // ==================== 登录接口（原有逻辑） ====================
     // 1. 查询所有文章
     // GET http://localhost:8080/articles
     @GetMapping("/articles")
     public Result<List<Article>> list(HttpServletRequest request) {
         Integer userId = getCurrentUserId(request);
-        List<Article> articles=articleService.selectAll(userId);
-        return Result.success(articles);
+        return Result.success(articleService.findAllByUserId(userId));
     }
     // 2. 查询单篇文章
     // GET http://localhost:8080/articles/1
@@ -47,7 +124,7 @@ public class ArticleController {
     public Result<Article> getById(@PathVariable Integer id,HttpServletRequest request){
         // @PathVariable 从 URL 路径里取出 {id} 的值
         Integer userId = getCurrentUserId(request);
-        Article article= articleService.selectById(id,userId);
+        Article article= articleService.findById(id,userId);
         if(article==null){
             return Result.error(404,"文章不存在");
         }
@@ -85,6 +162,28 @@ public class ArticleController {
             return Result.error(404,"修改失败文章不存在");
         }
     }
+    /**
+     * 切换公开/私密
+     * PUT /articles/{id}/status
+     * 请求体：{ "status": 1 或 0 }
+     */
+    @PutMapping("/articles/{id}/status")
+    public Result<String> toggleStatus(@PathVariable Integer id,
+                                       @RequestBody Map<String, Object> body,
+                                       HttpServletRequest request) {
+        Integer userId = getCurrentUserId(request);
+        Integer status = body.get("status") != null ?
+                Integer.parseInt(body.get("status").toString()) : null;
+        if (status == null || (status != 0 && status != 1)) {
+            return Result.error(400, "status 参数无效");
+        }
+        boolean success = articleService.toggleStatus(id, userId, status);
+        if (success) {
+            return Result.success(status == 1 ? "已设为公开" : "已设为私密");
+        }
+        return Result.error(404, "文章不存在或无权操作");
+    }
+
     // 5. 删除文章
     // DELETE http://localhost:8080/articles/1
     @DeleteMapping("/articles/{id}")
