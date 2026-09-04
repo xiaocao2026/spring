@@ -62,4 +62,7 @@ public interface UserMapper {
      */
     @Delete("DELETE FROM user WHERE id = #{userId}")
     void deleteAccount(Integer userId);
+    //aiagent统计
+    @Select("SELECT COUNT(*) FROM user")
+    int countAllUsers();
 }

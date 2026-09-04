@@ -109,4 +109,16 @@ public interface ArticleMapper {
     //分享
     @Update("UPDATE article SET share_count = share_count + 1 WHERE id = #{id}")
     void incrementShareCount(Integer id);
+    //agent只读
+    @Select("SELECT COUNT(*) FROM article")
+    int countAllArticles();
+
+    @Select("SELECT COUNT(*) FROM article WHERE status = 1")
+    int countPublicArticles();
+
+    @Select("SELECT COUNT(*) FROM article WHERE DATE(create_time) = CURDATE()")
+    int countTodayArticles();
+
+    @Select("SELECT COUNT(*) FROM comment")
+    int countTotalComments();
 }

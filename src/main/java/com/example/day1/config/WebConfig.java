@@ -40,7 +40,10 @@ public class WebConfig implements WebMvcConfigurer {
                         "/users/*/follow-status",         // 关键：关注状态（互关判断）
                         "/users/*/following",             // 关注列表
                         "/users/*/followers",              // 粉丝列表
-                        "/users/*/mutual"                     // 关键：互关列表
+                        "/users/*/mutual",                     // 关键：互关列表
+                        "/api/stats/**",     // AI Agent 统计接口，放行/api/ops/**/api/ops/**
+                        "/api/ops/**"
+
                 );
        }
 }
