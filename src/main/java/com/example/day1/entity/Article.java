@@ -13,6 +13,8 @@ public class Article {
     private String title;
     private String content;
     private Integer status;        // 1=公开 0=仅自己可见
+    /** 是否被管理员下架：0=否 1=是；与作者主动设为私密区分，下架文章允许申诉 */
+    private Integer takenDown;
     private Integer viewCount;     // 浏览量
     private Integer likeCount;     // 点赞数
     private Integer commentCount;  // 评论数
@@ -84,6 +86,14 @@ public class Article {
 
     public void setStatus(Integer status) {
         this.status = status;
+    }
+
+    public Integer getTakenDown() {
+        return takenDown;
+    }
+
+    public void setTakenDown(Integer takenDown) {
+        this.takenDown = takenDown;
     }
 
     public Integer getViewCount() {

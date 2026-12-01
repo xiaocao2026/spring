@@ -35,7 +35,11 @@
                 if (data.code === 200) {
                     localStorage.setItem('token', data.data.token);
                     localStorage.setItem('username', data.data.username || username);
-                    location.href = '/';
+                    // 记录登录落点角色，供首页等页面快速判定；真实权限仍以后端实时查库为准。
+                    localStorage.setItem('role', String(data.data.role));
+                    // 管理员登录后直达管理后台；普通用户进入首页。
+                    // role 仅决定落点，后台页面仍会调用 /users/{id} 实时查库二次校验，伪造无效。
+                    location.replace(data.data.role === 3 ? '/admin.html' : '/');
                 } else alert(data.message || '登录失败');
             })
             .catch(() => alert('网络错误'));

@@ -47,6 +47,11 @@
         .modal-user .avatar img { width: 100%; height: 100%; object-fit: cover; }
         .modal-user .avatar .placeholder { font-size: 12px; color: #94a3b8; }
         .modal button { margin-top: 12px; padding: 8px 16px; background: #6366f1; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+        .notice-item { padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
+        .notice-item:last-child { border-bottom: none; }
+        .notice-item h3 { font-size: 15px; color: #1e293b; margin-bottom: 6px; }
+        .notice-item .time { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+        .notice-item .content { font-size: 13px; color: #475569; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
     </style>
 </head>
 <body>
@@ -60,10 +65,17 @@
         </span>
         <a href="/messages.html">💬 消息</a>
         <a href="/settings.html">⚙️ 设置</a>
+        <a href="/admin.html" id="admin-link" style="display:none;">🛠️ 管理后台</a>
 
     </div>
 </div>
 <div class="container">
+    <!-- 平台公告：所有登录用户可见，发布时另有站内通知 -->
+    <div class="card">
+        <h2>📣 平台公告</h2>
+        <div id="notice-list"><p style="color:#94a3b8;">加载中...</p></div>
+    </div>
+
     <!-- 用户信息卡片：头像、昵称、关注/粉丝/互关 -->
     <div class="card">
         <h2>📊 我的数据</h2>
@@ -145,7 +157,11 @@
                         profileAvatar.innerHTML = '<span class="placeholder">👤</span>';
                     }
                     document.getElementById('profile-name').textContent = u.nickname || u.username;
-                    document.getElementById('profile-desc').textContent = '角色：' + (u.role === 1 ? '普通用户' : '作者');
+                    document.getElementById('profile-desc').textContent = '角色：' + (u.role === 3 ? '管理员' : '普通用户');
+                    // 仅管理员显示管理后台入口（角色实时查库，前端按 role 展示）
+                    if (u.role === 3) {
+                        document.getElementById('admin-link').style.display = 'inline';
+                    }
                     document.getElementById('following-count').textContent = u.following || 0;
                     document.getElementById('followers-count').textContent = u.followers || 0;
                     loadMutualCount();
@@ -283,8 +299,36 @@
 
     function esc(t) { if (!t) return ''; return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
+    /**
+     * 加载平台公告：所有登录用户（含管理员）均可查看。
+     */
+    function loadNotices() {
+        if (!token) {
+            document.getElementById('notice-list').innerHTML = '<p style="color:#94a3b8;">登录后即可查看平台公告</p>';
+            return;
+        }
+        fetch('/api/notices?limit=20', { headers: buildHeaders() })
+            .then(res => res.json())
+            .then(data => {
+                const box = document.getElementById('notice-list');
+                const list = data.code === 200 ? (data.data || []) : [];
+                if (list.length === 0) {
+                    box.innerHTML = '<p style="color:#94a3b8;">暂无公告</p>';
+                    return;
+                }
+                box.innerHTML = list.map(n =>
+                    `<div class="notice-item"><h3>${esc(n.title)}</h3>` +
+                    `<div class="time">${esc((n.createTime || '').substring(0, 16))}</div>` +
+                    `<div class="content">${esc(n.content)}</div></div>`).join('');
+            })
+            .catch(() => {
+                document.getElementById('notice-list').innerHTML = '<p style="color:#94a3b8;">公告加载失败，请稍后刷新</p>';
+            });
+    }
+
     loadProfile();
     loadMyArticles();
+    loadNotices();
 </script>
 </body>
 </html>

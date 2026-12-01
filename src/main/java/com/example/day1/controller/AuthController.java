@@ -6,12 +6,15 @@ import com.example.day1.service.UserService;
 import com.example.day1.entity.LoginRequest;
 import com.example.day1.entity.RegisterRequest;
 import com.example.day1.utils.JWTUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
 @RestController
+@Tag(name = "认证接口", description = "公开接口，游客可访问。注册默认 role=1 普通用户，无法自助提权。")
 public class AuthController {
     @Autowired
     private UserService userService;
@@ -20,6 +23,7 @@ public class AuthController {
      * POST /register
      * 请求体：{ "username": "xxx", "password": "xxx", "nickname": "xxx" }
      */
+    @Operation(summary = "用户注册", description = "鉴权：游客可访问。注册后 role 固定为 1，防止自助提权。")
     @PostMapping("/register")
     public Result<String> register(@RequestBody RegisterRequest request) {
         // 简单参数校验
@@ -46,6 +50,7 @@ public class AuthController {
      * POST /login
      * 请求体：{ "username": "xxx", "password": "xxx" }
      */
+    @Operation(summary = "用户登录", description = "鉴权：游客可访问。返回 JWT token、userId、username、nickname、role。role 为登录时实时查库结果，仅用于前端决定登录落点（管理员直达后台），真实权限以后端每次请求实时校验为准。")
     @PostMapping("/login")
     public Result<Map<String, Object>> login(@RequestBody LoginRequest request) {
         User user = userService.login(request.getUsername(), request.getPassword());
@@ -65,6 +70,8 @@ public class AuthController {
         data.put("userId", user.getId());
         data.put("username", user.getUsername());
         data.put("nickname", user.getNickname());
+        // 角色实时查库结果，仅用于前端决定登录落点；不写入 JWT，权限以服务端实时校验为准
+        data.put("role", user.getRole() == null ? 1 : user.getRole());
 
         return Result.success(data);
     }

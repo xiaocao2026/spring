@@ -69,6 +69,26 @@
     function getMyId() { try { return parseInt(JSON.parse(atob(token.split('.')[1])).sub); } catch(e) { return null; } }
     function buildHeaders(ct) { const h = {}; if (ct) h['Content-Type'] = ct; if (token) h['Authorization'] = 'Bearer ' + token; return h; }
 
+    // 管理员登录后不展示前台首页：实时查库确认 role=3 则直接改道管理后台。
+    // 用 replace 而非 href，避免浏览器后退又回到首页；判定期间先隐藏内容防止闪烁。
+    // 仅客户端落点控制，真实权限以后端 @RequireRole 实时校验为准，伪造 localStorage 无效。
+    (function redirectAdminFromHome() {
+        const myId = getMyId();
+        if (!token || !myId) return;
+        document.body.style.visibility = 'hidden';
+        fetch(`/users/${myId}`, { headers: buildHeaders() })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200 && data.data && Number(data.data.role) === 3) {
+                    localStorage.setItem('role', '3');
+                    location.replace('/admin.html');
+                } else {
+                    document.body.style.visibility = '';
+                }
+            })
+            .catch(() => { document.body.style.visibility = ''; });
+    })();
+
     function renderNav() {
         const nav = document.getElementById('nav');
         if (username && token) {

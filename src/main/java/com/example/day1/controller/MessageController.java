@@ -5,6 +5,7 @@ import com.example.day1.entity.Message;
 import com.example.day1.service.MessageService;
 import com.example.day1.utils.JWTUtil;
 import io.jsonwebtoken.Claims;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -16,6 +17,7 @@ import java.util.Map;
  * 私信接口
  */
 @RestController
+@Tag(name = "私信接口", description = "需登录 JWT；未互关用户最多 3 条未回复私信（防骚扰）。")
 public class MessageController {
     @Autowired
     private MessageService messageService;

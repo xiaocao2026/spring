@@ -2,6 +2,7 @@ package com.example.day1.service;
 
 
 import com.example.day1.entity.Article;
+import com.example.day1.exception.BizException;
 import com.example.day1.mapper.ArticleMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -85,6 +86,12 @@ public class ArticleService {
         Article exist = articleMapper.findByIdAndUserId(article.getId(), userId);
         if (exist == null) {
             return false;
+        }
+        // 被管理员下架的文章，作者仍可改内容，但不能自行恢复公开
+        Integer desiredStatus = article.getStatus() == null ? exist.getStatus() : article.getStatus();
+        if (Integer.valueOf(1).equals(exist.getTakenDown())
+                && !Integer.valueOf(exist.getStatus() == null ? 0 : exist.getStatus()).equals(desiredStatus)) {
+            throw BizException.forbidden("文章已被管理员下架，仅管理员可恢复公开，您仍可修改内容");
         }
         article.setUserId(userId);
         articleMapper.update(article);
@@ -192,6 +199,9 @@ public class ArticleService {
         if (exist == null) {
             return false;
         }
+        if (Integer.valueOf(1).equals(exist.getTakenDown())) {
+            throw BizException.forbidden("文章已被管理员下架，不能自行恢复公开；如有异议请提交申诉");
+        }
         articleMapper.updateStatus(id, userId, status);
         redisTemplate.delete(listKey(userId));
         redisTemplate.delete(detailKey(id));
@@ -220,6 +230,57 @@ public class ArticleService {
 
     public String getSystemInfo() {
         return "博客系统 v1.1，公开浏览+评论+点赞+关注+私信+私密切换，状态：运行中";
+    }
+
+    // ==================== 管理员专用 ====================
+
+    /**
+     * 管理员：查询所有文章（含私密文章）
+     * 注意：与 findAllByUserId 的区别是不按 user_id 过滤，仅限管理端使用
+     */
+    public List<Article> findAllForAdmin(int offset, int size) {
+        return articleMapper.findAllForAdmin(offset, size);
+    }
+
+    /**
+     * 管理员：下架违规文章（转私密，不物理删除）。
+     *
+     * <p>设计说明：下架不是删除——文章状态改为私密并打上 taken_down 标记，
+     * 作者本人仍可查看，并可在详情页提交申诉；通知作者由调用方负责。</p>
+     *
+     * @param id 文章 ID
+     * @return 被下架的文章（含作者 ID 与标题，供通知使用）；文章不存在返回 null
+     */
+    public Article takeDownByAdmin(Integer id) {
+        Article article = articleMapper.findById(id);
+        if (article == null) {
+            return null;
+        }
+        articleMapper.takeDown(id);
+        clearArticleCache(article);
+        return article;
+    }
+
+    /**
+     * 管理员：申诉批准后恢复文章为公开。
+     *
+     * @param id 文章 ID
+     * @return 文章不存在返回 false
+     */
+    public boolean restoreByAdmin(Integer id) {
+        Article article = articleMapper.findById(id);
+        if (article == null) {
+            return false;
+        }
+        articleMapper.restore(id);
+        clearArticleCache(article);
+        return true;
+    }
+
+    /** 统一清理文章详情与作者列表缓存 */
+    private void clearArticleCache(Article article) {
+        redisTemplate.delete(detailKey(article.getId()));
+        redisTemplate.delete(listKey(article.getUserId()));
     }
 
 }

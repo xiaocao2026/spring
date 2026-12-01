@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 · 博客系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, 'PingFang SC', sans-serif; background: #f5f7fa; color: #1e293b; font-size: 14px; }
+
+        /* 顶部栏：沿用项目紫色渐变风格 */
+        .topbar { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; padding: 14px 32px; display: flex; justify-content: space-between; align-items: center; }
+        .topbar a { color: #fff; text-decoration: none; font-size: 14px; margin-left: 18px; }
+        .topbar .brand { font-size: 17px; font-weight: 600; }
+        .nav-right { display: flex; align-items: center; gap: 14px; }
+        .badge-admin { background: rgba(255,255,255,0.22); padding: 3px 10px; border-radius: 12px; font-size: 12px; }
+
+        .layout { max-width: 1180px; margin: 24px auto; padding: 0 20px; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+        .tab { padding: 9px 18px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; color: #64748b; }
+        .tab.active { background: #6366f1; color: #fff; border-color: #6366f1; }
+
+        .panel { display: none; }
+        .panel.active { display: block; }
+        .card { background: #fff; border-radius: 12px; padding: 20px 24px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .card h2 { font-size: 15px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; }
+
+        /* 概览统计卡片 */
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+        .stat-box { background: linear-gradient(135deg, #f8fafc, #f1f5f9); border-radius: 10px; padding: 18px; text-align: center; }
+        .stat-box .num { font-size: 26px; font-weight: 700; color: #6366f1; }
+        .stat-box .label { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+
+        /* 表格 */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+        th { color: #94a3b8; font-weight: 500; background: #fafbfc; }
+        tr:hover td { background: #fafbff; }
+        .cell-ops { white-space: nowrap; }
+
+        button { padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; margin-right: 6px; }
+        .btn-primary { background: #6366f1; color: #fff; }
+        .btn-danger { background: #ef4444; color: #fff; }
+        .btn-warn { background: #f59e0b; color: #fff; }
+        .btn-ok { background: #10b981; color: #fff; }
+        .btn-sm { padding: 4px 9px; font-size: 11px; }
+
+        select, input[type=text] { padding: 6px 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 12px; outline: none; }
+
+        .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+        .badge-green { background: #dcfce7; color: #16a34a; }
+        .badge-red { background: #fee2e2; color: #dc2626; }
+        .badge-gray { background: #f1f5f9; color: #64748b; }
+        .badge-orange { background: #fef3c7; color: #d97706; }
+
+        .pager { display: flex; align-items: center; gap: 10px; margin-top: 14px; justify-content: flex-end; color: #64748b; font-size: 12px; }
+        .pager button { background: #fff; border: 1px solid #e2e8f0; color: #6366f1; }
+
+        .empty { color: #94a3b8; text-align: center; padding: 24px; }
+        .log-line { font-family: Consolas, Monaco, monospace; font-size: 12px; color: #475569; padding: 3px 0; border-bottom: 1px dashed #f1f5f9; word-break: break-all; }
+        .log-box { max-height: 340px; overflow-y: auto; background: #fafbfc; border-radius: 8px; padding: 12px; }
+
+        /* 提示条 */
+        #toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; z-index: 500; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        #toast.ok { background: #10b981; }
+        #toast.err { background: #ef4444; }
+
+        .denied { max-width: 520px; margin: 100px auto; text-align: center; background: #fff; border-radius: 12px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .denied h1 { font-size: 20px; margin-bottom: 12px; }
+        .denied p { color: #64748b; line-height: 1.7; margin-bottom: 20px; }
+        .denied a { display: inline-block; padding: 9px 18px; background: #6366f1; color: #fff; text-decoration: none; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="denied" class="denied" style="display:none;">
+    <h1>⛔ 无管理权限</h1>
+    <p id="denied-msg">当前账号不是管理员，无法访问管理后台。</p>
+    <a href="/">返回首页</a>
+</div>
+
+<div id="app" style="display:none;">
+    <div class="topbar">
+        <span class="brand">🛠️ 博客管理后台</span>
+        <div class="nav-right">
+            <span class="badge-admin">管理员</span>
+            <span id="admin-name"></span>
+            <a href="#" onclick="logout(); return false;">退出登录</a>
+        </div>
+    </div>
+
+    <div class="layout">
+        <div class="tabs">
+            <div class="tab active" data-panel="overview" onclick="switchTab('overview')">📊 概览</div>
+            <div class="tab" data-panel="users" onclick="switchTab('users')">👥 用户管理</div>
+            <div class="tab" data-panel="content" onclick="switchTab('content')">📝 内容审核</div>
+            <div class="tab" data-panel="reports" onclick="switchTab('reports')">🚩 举报处理 <span id="report-tab-badge"></span></div>
+            <div class="tab" data-panel="appeals" onclick="switchTab('appeals')">📢 申诉处理 <span id="appeal-tab-badge"></span></div>
+            <div class="tab" data-panel="notices" onclick="switchTab('notices')">📣 公告管理</div>
+            <div class="tab" data-panel="logs" onclick="switchTab('logs')">📜 日志审计</div>
+        </div>
+
+        <!-- 1. 概览 -->
+        <div class="panel active" id="panel-overview">
+            <div class="card">
+                <h2>运营概览</h2>
+                <div class="stat-grid" id="stat-grid"><div class="empty">加载中...</div></div>
+            </div>
+        </div>
+
+        <!-- 2. 用户管理 -->
+        <div class="panel" id="panel-users">
+            <div class="card">
+                <h2>用户列表</h2>
+                <table>
+                    <thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>
+                    <tbody id="user-list"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody>
+                </table>
+                <div class="pager" id="user-pager"></div>
+            </div>
+        </div>
+
+        <!-- 3. 内容审核 -->
+        <div class="panel" id="panel-content">
+            <div class="card">
+                <h2>文章列表（含私密）</h2>
+                <table>
+                    <thead><tr><th>ID</th><th>标题</th><th>作者ID</th><th>可见性</th><th>浏览/赞/评</th><th>发布时间</th><th>操作</th></tr></thead>
+                    <tbody id="article-list"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody>
+                </table>
+                <div class="pager" id="article-pager"></div>
+            </div>
+            <div class="card">
+                <h2>评论列表</h2>
+                <table>
+                    <thead><tr><th>ID</th><th>文章ID</th><th>用户ID</th><th>内容</th><th>时间</th><th>操作</th></tr></thead>
+                    <tbody id="comment-list"><tr><td colspan="6" class="empty">加载中...</td></tr></tbody>
+                </table>
+                <div class="pager" id="comment-pager"></div>
+            </div>
+        </div>
+
+        <!-- 4. 举报处理 -->
+        <div class="panel" id="panel-reports">
+            <div class="card">
+                <h2>举报列表</h2>
+                <p style="font-size:12px;color:#94a3b8;margin:6px 0 12px;">提示：「下架」会把违规文章转为私密（不删除，作者可申诉），评论仍会级联删除；「维持」仅关闭举报、保留内容。无论哪种结果，系统都会站内通知举报人和内容作者。</p>
+                <table>
+                    <thead><tr><th>ID</th><th>举报人</th><th>目标</th><th>理由</th><th>状态</th><th>时间</th><th>处理</th></tr></thead>
+                    <tbody id="report-list"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody>
+                </table>
+                <div class="pager" id="report-pager"></div>
+            </div>
+        </div>
+
+        <!-- 5. 申诉处理 -->
+        <div class="panel" id="panel-appeals">
+            <div class="card">
+                <h2>作者申诉列表</h2>
+                <p style="font-size:12px;color:#94a3b8;margin:6px 0 12px;">作者可对被下架文章申诉。批准仅表示复核通过，文章仍保持下架；请到「内容审核」点击「恢复公开」后才会真正公开。用户无权自行恢复公开。处理结果会自动站内通知作者。</p>
+                <table>
+                    <thead><tr><th>ID</th><th>申诉人</th><th>文章</th><th>申诉理由</th><th>状态</th><th>时间</th><th>处理</th></tr></thead>
+                    <tbody id="appeal-list"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody>
+                </table>
+                <div class="pager" id="appeal-pager"></div>
+            </div>
+        </div>
+
+        <!-- 6. 公告管理 -->
+        <div class="panel" id="panel-notices">
+            <div class="card">
+                <h2>发布平台公告</h2>
+                <p style="font-size:12px;color:#94a3b8;margin:6px 0 12px;">公告发布后所有登录用户都可在「个人中心」查看，并会收到一条站内通知。标题不超过 200 字，正文不超过 2000 字。</p>
+                <input type="text" id="notice-title" placeholder="公告标题" style="width:60%;padding:8px 10px;border:1px solid #e2e8f0;border-radius:6px;">
+                <textarea id="notice-content" placeholder="公告正文" style="width:100%;min-height:90px;margin:10px 0;padding:10px;border:1px solid #e2e8f0;border-radius:6px;font-family:inherit;"></textarea>
+                <button class="btn-primary" onclick="publishNotice()">📣 发布公告</button>
+            </div>
+            <div class="card">
+                <h2>历史公告</h2>
+                <table>
+                    <thead><tr><th>ID</th><th>标题</th><th>正文摘要</th><th>发布时间</th><th>操作</th></tr></thead>
+                    <tbody id="notice-list"><tr><td colspan="5" class="empty">加载中...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 7. 日志审计 -->
+        <div class="panel" id="panel-logs">
+            <div class="card">
+                <h2>管理操作审计（最近 50 条）</h2>
+                <div class="log-box" id="audit-log-box"><div class="empty">加载中...</div></div>
+            </div>
+            <div class="card">
+                <h2>文章操作审计（Kafka 事件）</h2>
+                <div class="log-box" id="article-log-box"><div class="empty">加载中...</div></div>
+            </div>
+            <div class="card">
+                <h2>应用系统日志（末尾 N 行）</h2>
+                <div style="margin-bottom:10px;">
+                    <input type="text" id="sys-log-lines" value="30" style="width:80px;"> 行
+                    <button class="btn-primary btn-sm" onclick="loadSystemLogs()">刷新</button>
+                </div>
+                <div class="log-box" id="sys-log-box"><div class="empty">加载中...</div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    /* ==================== 全局状态与工具 ==================== */
+    const token = localStorage.getItem('token') || '';
+    const PAGE_SIZE = 20;
+
+    // 各模块分页状态
+    const pageState = { users: 1, articles: 1, comments: 1, reports: 1, appeals: 1 };
+
+    // 当前管理员 ID（从 JWT 的 sub 解析，角色不写进 JWT）
+    const myId = (function () {
+        try { return parseInt(JSON.parse(atob(token.split('.')[1])).sub); }
+        catch (e) { return null; }
+    })();
+
+    function buildHeaders(json) {
+        const h = {};
+        if (json) h['Content-Type'] = 'application/json';
+        if (token) h['Authorization'] = 'Bearer ' + token;
+        return h;
+    }
+
+    // XSS 防护：所有插入 innerHTML 的动态文本必须先转义
+    function esc(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function toast(msg, type) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = type || '';
+        el.style.display = 'block';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.style.display = 'none'; }, 2600);
+    }
+
+    /** 统一请求封装：自动带 token，解析 Result，非 200 抛异常 */
+    async function request(url, options) {
+        options = options || {};
+        const cfg = {
+            method: options.method || 'GET',
+            headers: buildHeaders(options.json)
+        };
+        if (options.body !== undefined) cfg.body = JSON.stringify(options.body);
+        const resp = await fetch(url, cfg);
+        if (resp.status === 401) {
+            toast('登录已失效，请重新登录', 'err');
+            setTimeout(function () { location.href = '/login.html'; }, 1200);
+            throw new Error('未登录');
+        }
+        const result = await resp.json();
+        if (result.code !== 200) {
+            throw new Error(result.message || '请求失败');
+        }
+        return result.data;
+    }
+
+    function logout() {
+        localStorage.removeItem('token');
+        localStorage.removeItem('username');
+        location.href = '/login.html';
+    }
+
+    function switchTab(name) {
+        document.querySelectorAll('.tab').forEach(function (t) {
+            t.classList.toggle('active', t.dataset.panel === name);
+        });
+        document.querySelectorAll('.panel').forEach(function (p) {
+            p.classList.toggle('active', p.id === 'panel-' + name);
+        });
+        const loaders = {
+            overview: loadOverview, users: loadUsers, content: loadContent,
+            reports: loadReports, appeals: loadAppeals, notices: loadNotices, logs: loadLogs
+        };
+        if (loaders[name]) loaders[name]();
+    }
+
+    /** 通用分页控件渲染 */
+    function renderPager(containerId, page, total, size, onChange) {
+        const totalPages = Math.max(1, Math.ceil(total / size));
+        const box = document.getElementById(containerId);
+        box.innerHTML =
+            '<span>共 ' + total + ' 条 / ' + totalPages + ' 页</span>' +
+            '<button ' + (page <= 1 ? 'disabled' : '') + ' onclick="void 0">上一页</button>' +
+            '<span>第 ' + page + ' 页</span>' +
+            '<button ' + (page >= totalPages ? 'disabled' : '') + ' onclick="void 0">下一页</button>';
+        const btns = box.querySelectorAll('button');
+        btns[0].onclick = function () { if (page > 1) onChange(page - 1); };
+        btns[1].onclick = function () { if (page < totalPages) onChange(page + 1); };
+    }
+
+    // 状态文案映射
+    const ROLE_TEXT = { 1: '普通用户', 3: '管理员' };
+    const STATUS_TEXT = { 0: '禁用', 1: '正常' };
+    const REPORT_STATUS_TEXT = { 0: '待处理', 1: '已处理(维持)', 2: '已处理(下架)' };
+
+    /* ==================== 权限校验 ==================== */
+    async function checkAdmin() {
+        if (!token || !myId) {
+            document.getElementById('denied-msg').textContent = '未检测到登录信息，请先登录管理员账号。';
+            document.getElementById('denied').style.display = 'block';
+            return false;
+        }
+        try {
+            const profile = await request('/users/' + myId);
+            if (profile.role !== 3) {
+                document.getElementById('denied-msg').textContent =
+                    '当前账号（' + esc(profile.nickname || profile.username) + '）不是管理员，无法访问管理后台。';
+                document.getElementById('denied').style.display = 'block';
+                return false;
+            }
+            document.getElementById('admin-name').textContent = profile.nickname || profile.username;
+            document.getElementById('app').style.display = 'block';
+            loadOverview();
+            return true;
+        } catch (e) {
+            document.getElementById('denied-msg').textContent = '权限校验失败：' + esc(e.message);
+            document.getElementById('denied').style.display = 'block';
+            return false;
+        }
+    }
+
+    /* ==================== 1. 概览 ==================== */
+    async function loadOverview() {
+        try {
+            const data = await request('/api/admin/overview');
+            const items = [
+                ['总用户数', data.totalUsers], ['总文章数', data.totalArticles],
+                ['公开文章', data.publicArticles], ['今日发文', data.todayArticles],
+                ['总评论数', data.totalComments], ['待处理举报', data.pendingReports],
+                ['待处理申诉', data.pendingAppeals], ['平台公告', data.totalNotices]
+            ];
+            document.getElementById('stat-grid').innerHTML = items.map(function (it) {
+                return '<div class="stat-box"><div class="num">' + esc(it[1]) +
+                    '</div><div class="label">' + esc(it[0]) + '</div></div>';
+            }).join('');
+            const pending = data.pendingReports || 0;
+            document.getElementById('report-tab-badge').innerHTML =
+                pending > 0 ? '<span class="badge badge-red">' + pending + '</span>' : '';
+            const pendingAppeal = data.pendingAppeals || 0;
+            document.getElementById('appeal-tab-badge').innerHTML =
+                pendingAppeal > 0 ? '<span class="badge badge-red">' + pendingAppeal + '</span>' : '';
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    /* ==================== 2. 用户管理 ==================== */
+    async function loadUsers(page) {
+        page = page || pageState.users;
+        pageState.users = page;
+        try {
+            const data = await request('/api/admin/users?page=' + page + '&size=' + PAGE_SIZE);
+            const tbody = document.getElementById('user-list');
+            if (!data.list || data.list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无用户</td></tr>';
+            } else {
+                tbody.innerHTML = data.list.map(function (u) {
+                    const isSelf = u.id === myId;
+                    const roleBadge = u.role === 3
+                        ? '<span class="badge badge-orange">管理员</span>'
+                        : '<span class="badge badge-gray">普通用户</span>';
+                    const statusBadge = u.status === 0
+                        ? '<span class="badge badge-red">禁用</span>'
+                        : '<span class="badge badge-green">正常</span>';
+                    const roleBtn = isSelf ? '<span style="color:#cbd5e1;font-size:11px;">不可自改</span>' :
+                        '<button class="btn-primary btn-sm" onclick="changeRole(' + u.id + ',' +
+                        (u.role === 3 ? 1 : 3) + ')">' + (u.role === 3 ? '降为普通' : '设为管理员') + '</button>';
+                    const statusBtn = isSelf ? '<span style="color:#cbd5e1;font-size:11px;">不可自禁</span>' :
+                        '<button class="' + (u.status === 0 ? 'btn-ok' : 'btn-warn') + ' btn-sm" onclick="toggleStatus(' +
+                        u.id + ',' + (u.status === 0 ? 1 : 0) + ')">' + (u.status === 0 ? '启用' : '禁用') + '</button>';
+                    return '<tr><td>' + u.id + '</td><td>' + esc(u.username) + '</td><td>' + esc(u.nickname) +
+                        '</td><td>' + roleBadge + '</td><td>' + statusBadge + '</td><td>' + esc(u.createTime) +
+                        '</td><td class="cell-ops">' + roleBtn + statusBtn + '</td></tr>';
+                }).join('');
+            }
+            renderPager('user-pager', data.page, data.total, data.size, loadUsers);
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function changeRole(id, role) {
+        if (!confirm('确认将该用户角色改为「' + ROLE_TEXT[role] + '」？修改后立即生效。')) return;
+        try {
+            const msg = await request('/api/admin/users/' + id + '/role',
+                { method: 'PUT', json: true, body: { role: role } });
+            toast(msg || '角色修改成功', 'ok');
+            loadUsers();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function toggleStatus(id, status) {
+        if (!confirm('确认将该账号「' + STATUS_TEXT[status] + '」？禁用后其 token 立即失效。')) return;
+        try {
+            const msg = await request('/api/admin/users/' + id + '/status',
+                { method: 'PUT', json: true, body: { status: status } });
+            toast(msg || '状态修改成功', 'ok');
+            loadUsers();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    /* ==================== 3. 内容审核 ==================== */
+    async function loadContent() {
+        loadArticles();
+        loadComments();
+    }
+
+    async function loadArticles(page) {
+        page = page || pageState.articles;
+        pageState.articles = page;
+        try {
+            const data = await request('/api/admin/articles?page=' + page + '&size=' + PAGE_SIZE);
+            // 已批准申诉的文章才允许管理员恢复公开（用户自己无权恢复）
+            const approved = new Set();
+            try {
+                const appeals = await request('/api/admin/appeals?page=1&size=100');
+                (appeals.list || []).forEach(function (a) {
+                    if (a.status === 1) approved.add(a.articleId);
+                });
+            } catch (e) { /* 申诉列表加载失败不影响文章列表展示 */ }
+            const tbody = document.getElementById('article-list');
+            if (!data.list || data.list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无文章</td></tr>';
+            } else {
+                tbody.innerHTML = data.list.map(function (a) {
+                    const vis = a.takenDown === 1
+                        ? '<span class="badge badge-orange">已下架</span>'
+                        : (a.status === 1
+                            ? '<span class="badge badge-green">公开</span>'
+                            : '<span class="badge badge-gray">私密</span>');
+                    const downBtn = a.takenDown === 1
+                        ? '<span style="color:#cbd5e1;font-size:11px;">已下架</span>'
+                        : '<button class="btn-danger btn-sm" onclick="takeDownArticle(' + a.id + ')">下架</button>';
+                    const restoreBtn = (a.takenDown === 1 && approved.has(a.id))
+                        ? '<button class="btn-ok btn-sm" onclick="restoreArticle(' + a.id + ')">恢复公开</button>' : '';
+                    return '<tr><td>' + a.id + '</td><td>' + esc(a.title) + '</td><td>' + a.userId +
+                        '</td><td>' + vis + '</td><td>👁' + (a.viewCount || 0) + ' 👍' + (a.likeCount || 0) +
+                        ' 💬' + (a.commentCount || 0) + '</td><td>' + esc(a.createTime) +
+                        '</td><td class="cell-ops">' + downBtn + restoreBtn + '</td></tr>';
+                }).join('');
+            }
+            renderPager('article-pager', data.page, data.total, data.size, loadArticles);
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function takeDownArticle(id) {
+        if (!confirm('确认下架文章 #' + id + '？文章将转为私密（不删除），作者会收到站内通知并可申诉。')) return;
+        try {
+            const msg = await request('/api/admin/articles/' + id, { method: 'DELETE' });
+            toast(msg || '文章已下架', 'ok');
+            loadArticles();
+            loadOverview();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function restoreArticle(id) {
+        if (!confirm('确认恢复文章 #' + id + ' 为公开？仅已通过申诉的文章可恢复，作者会收到站内通知。')) return;
+        try {
+            const msg = await request('/api/admin/articles/' + id + '/restore', { method: 'PUT' });
+            toast(msg || '文章已恢复公开', 'ok');
+            loadArticles();
+            loadOverview();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function loadComments(page) {
+        page = page || pageState.comments;
+        pageState.comments = page;
+        try {
+            const data = await request('/api/admin/comments?page=' + page + '&size=' + PAGE_SIZE);
+            const tbody = document.getElementById('comment-list');
+            if (!data.list || data.list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无评论</td></tr>';
+            } else {
+                tbody.innerHTML = data.list.map(function (c) {
+                    return '<tr><td>' + c.id + '</td><td>' + c.articleId + '</td><td>' + c.userId +
+                        '</td><td>' + esc(c.content) + '</td><td>' + esc(c.createTime) +
+                        '</td><td class="cell-ops"><button class="btn-danger btn-sm" onclick="deleteComment(' +
+                        c.id + ')">删除</button></td></tr>';
+                }).join('');
+            }
+            renderPager('comment-pager', data.page, data.total, data.size, loadComments);
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function deleteComment(id) {
+        if (!confirm('确认删除评论 #' + id + '（含其子回复）？')) return;
+        try {
+            const msg = await request('/api/admin/comments/' + id, { method: 'DELETE' });
+            toast(msg || '评论已删除', 'ok');
+            loadComments();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    /* ==================== 4. 举报处理 ==================== */
+    async function loadReports(page) {
+        page = page || pageState.reports;
+        pageState.reports = page;
+        try {
+            const data = await request('/api/admin/reports?page=' + page + '&size=' + PAGE_SIZE);
+            const tbody = document.getElementById('report-list');
+            if (!data.list || data.list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无举报</td></tr>';
+            } else {
+                tbody.innerHTML = data.list.map(function (r) {
+                    let statusBadge;
+                    if (r.status === 0) statusBadge = '<span class="badge badge-red">待处理</span>';
+                    else if (r.status === 2) statusBadge = '<span class="badge badge-orange">已下架</span>';
+                    else statusBadge = '<span class="badge badge-green">已维持</span>';
+                    const ops = r.status === 0
+                        ? '<button class="btn-ok btn-sm" onclick="handleReport(' + r.id +
+                          ',1)">维持</button><button class="btn-danger btn-sm" onclick="handleReport(' +
+                          r.id + ',2)">下架</button>'
+                        : '<span style="color:#cbd5e1;font-size:11px;">已处理</span>';
+                    return '<tr><td>' + r.id + '</td><td>' + esc(r.reporterNickname || ('用户' + r.reporterId)) +
+                        '</td><td>' + esc(r.targetType) + ' #' + r.targetId + '</td><td>' + esc(r.reason) +
+                        '</td><td>' + statusBadge + '</td><td>' + esc(r.createTime) +
+                        '</td><td class="cell-ops">' + ops + '</td></tr>';
+                }).join('');
+            }
+            renderPager('report-pager', data.page, data.total, data.size, loadReports);
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function handleReport(id, status) {
+        const label = status === 2 ? '下架内容' : '维持原状';
+        const warning = status === 2
+            ? '\n⚠️ 违规文章将转为私密（不删除），作者会收到通知并可申诉；评论将被级联删除。'
+            : '';
+        const result = prompt('处理举报 #' + id + ' → ' + label + warning + '\n请输入处理说明（可留空）：', '');
+        if (result === null) return;
+        try {
+            const msg = await request('/api/admin/reports/' + id + '/handle',
+                { method: 'PUT', json: true, body: { status: status, handleResult: result } });
+            toast(msg || '举报已处理', 'ok');
+            loadReports();
+            loadOverview();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    /* ==================== 5. 申诉处理 ==================== */
+    async function loadAppeals(page) {
+        page = page || pageState.appeals;
+        pageState.appeals = page;
+        try {
+            const data = await request('/api/admin/appeals?page=' + page + '&size=' + PAGE_SIZE);
+            const tbody = document.getElementById('appeal-list');
+            if (!data.list || data.list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无申诉</td></tr>';
+            } else {
+                tbody.innerHTML = data.list.map(function (a) {
+                    let statusBadge;
+                    if (a.status === 0) statusBadge = '<span class="badge badge-red">待处理</span>';
+                    else if (a.status === 1) statusBadge = '<span class="badge badge-green">已批准</span>';
+                    else statusBadge = '<span class="badge badge-gray">已驳回</span>';
+                    const ops = a.status === 0
+                        ? '<button class="btn-ok btn-sm" onclick="handleAppeal(' + a.id +
+                          ',1)">批准</button><button class="btn-danger btn-sm" onclick="handleAppeal(' +
+                          a.id + ',2)">驳回</button>'
+                        : '<span style="color:#cbd5e1;font-size:11px;">已处理</span>';
+                    return '<tr><td>' + a.id + '</td><td>' + esc(a.userNickname || ('用户' + a.userId)) +
+                        '</td><td>#' + a.articleId + ' ' + esc(a.articleTitle || '') + '</td><td>' + esc(a.reason) +
+                        '</td><td>' + statusBadge + '</td><td>' + esc(a.createTime) +
+                        '</td><td class="cell-ops">' + ops + '</td></tr>';
+                }).join('');
+            }
+            renderPager('appeal-pager', data.page, data.total, data.size, loadAppeals);
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function handleAppeal(id, status) {
+        const label = status === 1 ? '批准申诉（文章仍下架，稍后由管理员恢复公开）' : '驳回申诉（维持下架）';
+        const result = prompt('确认' + label + '？\n请输入处理说明（可留空）：', '');
+        if (result === null) return;
+        try {
+            const msg = await request('/api/admin/appeals/' + id + '/handle',
+                { method: 'PUT', json: true, body: { status: status, handleResult: result } });
+            toast(msg || '申诉已处理', 'ok');
+            loadAppeals();
+            loadOverview();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    /* ==================== 6. 公告管理 ==================== */
+    async function loadNotices() {
+        try {
+            const list = await request('/api/notices?limit=50');
+            const tbody = document.getElementById('notice-list');
+            if (!list || list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty">暂无公告</td></tr>';
+                return;
+            }
+            tbody.innerHTML = list.map(function (n) {
+                const brief = (n.content || '').length > 60 ? (n.content || '').substring(0, 60) + '…' : (n.content || '');
+                return '<tr><td>' + n.id + '</td><td>' + esc(n.title) + '</td><td>' + esc(brief) +
+                    '</td><td>' + esc(n.createTime) + '</td><td class="cell-ops">' +
+                    '<button class="btn-danger btn-sm" onclick="deleteNotice(' + n.id + ')">删除</button></td></tr>';
+            }).join('');
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function publishNotice() {
+        const title = document.getElementById('notice-title').value.trim();
+        const content = document.getElementById('notice-content').value.trim();
+        if (!title || !content) { toast('请填写公告标题和正文', 'err'); return; }
+        if (!confirm('确认发布公告？所有用户都会收到站内通知。')) return;
+        try {
+            const msg = await request('/api/admin/notices',
+                { method: 'POST', json: true, body: { title: title, content: content } });
+            toast(msg || '公告已发布', 'ok');
+            document.getElementById('notice-title').value = '';
+            document.getElementById('notice-content').value = '';
+            loadNotices();
+            loadOverview();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function deleteNotice(id) {
+        if (!confirm('确认删除公告 #' + id + '？用户公告列表将不再展示。')) return;
+        try {
+            const msg = await request('/api/admin/notices/' + id, { method: 'DELETE' });
+            toast(msg || '公告已删除', 'ok');
+            loadNotices();
+            loadOverview();
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    /* ==================== 7. 日志审计 ==================== */
+    async function loadLogs() {
+        loadAuditLogs();
+        loadArticleLogs();
+        loadSystemLogs();
+    }
+
+    async function loadAuditLogs() {
+        try {
+            const list = await request('/api/admin/audit-logs');
+            document.getElementById('audit-log-box').innerHTML = list.length
+                ? list.map(function (l) {
+                    return '<div class="log-line">[' + esc(l.createTime) + '] 管理员#' + l.adminId + ' · ' +
+                        esc(l.action) + ' · ' + esc(l.targetType) + '#' + l.targetId + ' · ' + esc(l.detail) + '</div>';
+                }).join('')
+                : '<div class="empty">暂无审计记录</div>';
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function loadArticleLogs() {
+        try {
+            const list = await request('/api/admin/article-logs');
+            const arr = Array.isArray(list) ? list : (list && list.list ? list.list : []);
+            document.getElementById('article-log-box').innerHTML = arr.length
+                ? arr.map(function (l) {
+                    return '<div class="log-line">[' + esc(l.createTime) + '] ' + esc(l.action) +
+                        ' · 文章#' + l.articleId + '「' + esc(l.title) + '」 · 操作人 ' + esc(l.operator) + '</div>';
+                }).join('')
+                : '<div class="empty">暂无文章事件</div>';
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function loadSystemLogs() {
+        const lines = document.getElementById('sys-log-lines').value || 30;
+        try {
+            const list = await request('/api/admin/system-logs?lines=' + encodeURIComponent(lines));
+            document.getElementById('sys-log-box').innerHTML = list.length
+                ? list.map(function (l) { return '<div class="log-line">' + esc(l) + '</div>'; }).join('')
+                : '<div class="empty">暂无系统日志</div>';
+        } catch (e) { toast(e.message, 'err'); }
+    }
+
+    /* ==================== 启动 ==================== */
+    checkAdmin();
+</script>
+</body>
+</html>

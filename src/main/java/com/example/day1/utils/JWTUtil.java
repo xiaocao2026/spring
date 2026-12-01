@@ -1,89 +1,135 @@
 package com.example.day1.utils;
 
-
+import com.example.day1.config.JwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
 import javax.crypto.SecretKey;
-import io.jsonwebtoken.SignatureAlgorithm;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
-//负责生成和验证jwt令牌
+
 /**
- * JWT 工具类
- * 负责生成和解析 JWT
+ * JWT 令牌工具类。
+ *
+ * <p>改造要点（对比原硬编码版本）：
+ * <ol>
+ *   <li>密钥与有效期从 {@link JwtProperties} 读取，不再硬编码；</li>
+ *   <li>修正过期时间：原写法 10000*60*60*24 实为 10 天，现按配置默认 1 小时；</li>
+ *   <li>保留原有静态方法签名，Controller 与拦截器调用点无需修改；</li>
+ *   <li>角色信息不写入 JWT，鉴权时实时查库，保证角色变更立即生效。</li>
+ * </ol>
+ * </p>
  */
+@Component
 public class JWTUtil {
 
-    // 密钥，用于签名。实际项目应写在配置文件里，这里先硬编码方便学习
-    // 长度必须足够，至少 256 位（32 个字符以上）
-    private static final String SECRET_STRING = "ThisIsASecretKeyForJwtAtLeast32Characters!";
-    // 用密钥字符串生成 SecretKey 对象
-    private static final SecretKey SECRET_KEY = Keys.hmacShaKeyFor(
-            SECRET_STRING.getBytes(StandardCharsets.UTF_8)
-    );
+    private static final Logger LOGGER = LoggerFactory.getLogger(JWTUtil.class);
 
-    // 过期时间：1小时（单位：毫秒）
-    private static final long EXPIRE_TIME=10000*60*60*24;
+    /** 默认开发密钥，与 JwtProperties 保持一致，仅用于未注入配置的兜底 */
+    private static final String DEFAULT_SECRET = "dev-only-jwt-secret-please-change-32chars";
+    private static final long DEFAULT_EXPIRE_MILLIS = 3600000L;
+    private static final String CLAIM_USERNAME = "username";
 
-    /**
-     * 生成 JWT 令牌
-     * @param userId 用户ID，我们会把这个信息存到 JWT 里
-     * @return 生成的 JWT 字符串
-     */
-    public static String generateToken(Integer userId,String username){
-        //当前时间
-        Date now=new Date();
-        //过期时间
-        Date expiration=new Date(now.getTime()+EXPIRE_TIME);
-        //构建jwt
-        String token =Jwts.builder()
-                .subject(String.valueOf(userId))   // 注意：转为 String           // 主题，存用户ID
-                .claim("username", username)          // 自定义字段，存用户名
-                .issuedAt(now)                        // 签发时间
-                .expiration(expiration)               // 过期时间
-                .signWith(SECRET_KEY)                 // 用密钥签名
-                .compact();                           // 打包成最终字符串
-        return token;
+    private static volatile SecretKey secretKey;
+    private static volatile long expireMillis;
+
+    private final JwtProperties properties;
+
+    public JWTUtil(JwtProperties properties) {
+        this.properties = properties;
+    }
+
+    /** 由 Spring 容器启动时初始化静态配置，兼容原有静态调用方式 */
+    @PostConstruct
+    public void init() {
+        String secret = properties.getSecret();
+        if (secret == null || secret.length() < 32) {
+            LOGGER.warn("JWT 密钥长度不足 32 字符，已回退到开发默认密钥；生产环境必须配置 blog.jwt.secret");
+            secret = DEFAULT_SECRET;
+        }
+        secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        long configured = properties.getExpireMillis();
+        expireMillis = configured > 0 ? configured : DEFAULT_EXPIRE_MILLIS;
     }
 
     /**
-     * 验证并解析 JWT 令牌
-     * @param token JWT 字符串
-     * @return 解析后的 Claims 对象，里面存着我们之前放进去的数据
-     *         如果 JWT 过期或无效，会抛出异常
+     * 生成 JWT 令牌。
+     *
+     * @param userId   用户 ID，写入 subject
+     * @param username 用户名，写入自定义 claim
+     * @return 签名后的令牌字符串
+     */
+    public static String generateToken(Integer userId, String username) {
+        Date now = new Date();
+        Date expiration = new Date(now.getTime() + expireMillis);
+        return Jwts.builder()
+                .subject(String.valueOf(userId))
+                .claim(CLAIM_USERNAME, username)
+                .issuedAt(now)
+                .expiration(expiration)
+                .signWith(getSecretKey())
+                .compact();
+    }
+
+    /**
+     * 验证并解析 JWT。
+     *
+     * @param token 令牌字符串
+     * @return 解析成功返回 Claims，失败返回 null
      */
     public static Claims parseToken(String token) {
         try {
             return Jwts.parser()
-                    .verifyWith(SECRET_KEY)  // 用相同的密钥验证签名
+                    .verifyWith(getSecretKey())
                     .build()
-                    .parseSignedClaims(token)  // 解析
-                    .getPayload();              // 获取载荷（我们存的数据）
+                    .parseSignedClaims(token)
+                    .getPayload();
         } catch (Exception e) {
-            // 任何异常（过期、签名不对等）都返回 null
-            System.err.println("JWT 解析失败：" + e.getMessage());
+            LOGGER.debug("JWT 解析失败：{}", e.getMessage());
             return null;
         }
     }
-//    从 JWT 中获取用户 ID
+
+    /** 从 Claims 中获取用户 ID */
     public static Integer getUserId(Claims claims) {
-        if (claims == null) return null;
-        // JWT subject 存的是 userId，类型是 String
+        if (claims == null) {
+            return null;
+        }
         String subject = claims.getSubject();
-        if (subject == null) return null;
+        if (subject == null) {
+            return null;
+        }
         try {
             return Integer.parseInt(subject);
         } catch (NumberFormatException e) {
+            LOGGER.debug("JWT subject 不是合法数字：{}", subject);
             return null;
         }
     }
-    /**
-     * 从 Claims 获取 username
-     */
+
+    /** 从 Claims 中获取用户名 */
     public static String getUsername(Claims claims) {
-        if (claims == null) return null;
-        return claims.get("username", String.class);
+        if (claims == null) {
+            return null;
+        }
+        return claims.get(CLAIM_USERNAME, String.class);
     }
 
+    /** 双重检查初始化，避免极端情况下配置类未被 Spring 扫描时 NPE */
+    private static SecretKey getSecretKey() {
+        if (secretKey == null) {
+            synchronized (JWTUtil.class) {
+                if (secretKey == null) {
+                    secretKey = Keys.hmacShaKeyFor(DEFAULT_SECRET.getBytes(StandardCharsets.UTF_8));
+                    expireMillis = DEFAULT_EXPIRE_MILLIS;
+                }
+            }
+        }
+        return secretKey;
+    }
 }

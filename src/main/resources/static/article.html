@@ -47,6 +47,27 @@
         .share-modal .actions { display: flex; gap: 10px; margin-top: 16px; }
         .share-modal .actions button { padding: 8px 16px; border: 1px solid #e2e8f0; background: #fff; border-radius: 6px; cursor: pointer; }
         .share-modal .actions button.primary { background: #6366f1; color: #fff; border-color: #6366f1; }
+        /* 举报 */
+        .report-btn { font-size: 11px; background: none; border: none; cursor: pointer; margin-right: 8px; color: #f59e0b; }
+        .report-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 400; justify-content: center; align-items: center; }
+        .report-modal { background: #fff; border-radius: 12px; padding: 24px; width: 90%; max-width: 420px; }
+        .report-modal h4 { margin-bottom: 10px; }
+        .report-modal .tip { font-size: 13px; color: #64748b; margin-bottom: 10px; }
+        .report-modal textarea { width: 100%; min-height: 90px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; resize: vertical; font-size: 14px; outline: none; font-family: inherit; }
+        .report-modal .actions { display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end; }
+        .report-modal .actions button { padding: 8px 16px; border: 1px solid #e2e8f0; background: #fff; border-radius: 6px; cursor: pointer; }
+        .report-modal .actions button.primary { background: #ef4444; color: #fff; border-color: #ef4444; }
+        /* 下架提示与申诉 */
+        .taken-down-banner { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .taken-down-banner button { background: #ea580c; color: #fff; border: none; padding: 7px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+        .appeal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 410; justify-content: center; align-items: center; }
+        .appeal-modal { background: #fff; border-radius: 12px; padding: 24px; width: 90%; max-width: 420px; }
+        .appeal-modal h4 { margin-bottom: 10px; }
+        .appeal-modal .tip { font-size: 13px; color: #64748b; margin-bottom: 10px; }
+        .appeal-modal textarea { width: 100%; min-height: 90px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; resize: vertical; font-size: 14px; outline: none; font-family: inherit; }
+        .appeal-modal .actions { display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end; }
+        .appeal-modal .actions button { padding: 8px 16px; border: 1px solid #e2e8f0; background: #fff; border-radius: 6px; cursor: pointer; }
+        .appeal-modal .actions button.primary { background: #ea580c; color: #fff; border-color: #ea580c; }
     </style>
 </head>
 <body>
@@ -75,6 +96,28 @@
         </div>
     </div>
 </div>
+<div class="report-overlay" id="report-overlay">
+    <div class="report-modal">
+        <h4>🚩 举报内容</h4>
+        <p class="tip">请填写举报理由，管理员会尽快核实处理。恶意举报可能被处罚。</p>
+        <textarea id="report-reason" maxlength="500" placeholder="例如：垃圾广告、人身攻击、侵权内容（最多500字）"></textarea>
+        <div class="actions">
+            <button onclick="closeReport()">取消</button>
+            <button class="primary" onclick="submitReport()">提交举报</button>
+        </div>
+    </div>
+</div>
+<div class="appeal-overlay" id="appeal-overlay">
+    <div class="appeal-modal">
+        <h4>📢 提交申诉</h4>
+        <p class="tip">请说明您认为文章不应被下架的理由，管理员会尽快复核。</p>
+        <textarea id="appeal-reason" maxlength="500" placeholder="例如：内容为原创技术分享，不涉及违规（最多500字）"></textarea>
+        <div class="actions">
+            <button onclick="closeAppeal()">取消</button>
+            <button class="primary" onclick="submitAppeal()">提交申诉</button>
+        </div>
+    </div>
+</div>
 
 <script>
     const urlParams = new URLSearchParams(window.location.search);
@@ -85,6 +128,7 @@
     let liked = false;
     let articleData = null;
     let selectedFriends = [];
+    let reportTarget = null;
 
     function buildHeaders(ct) { const h = {}; if (ct) h['Content-Type'] = ct; if (token) h['Authorization'] = 'Bearer ' + token; return h; }
     function getMyId() { try { return parseInt(JSON.parse(atob(token.split('.')[1])).sub); } catch(e) { return null; } }
@@ -145,7 +189,12 @@
         const avatarHtml = a.authorAvatar && a.authorAvatar.length > 0
             ? `<img src="${esc(a.authorAvatar)}" alt="头像">`
             : '<span class="placeholder">👤</span>';
+        // 被管理员下架的文章：作者本人可见，显示处置提示与申诉入口
+        const takenDownBanner = (a.userId === getMyId() && a.takenDown === 1)
+            ? '<div class="taken-down-banner"><span>⚠️ 该文章已被管理员下架，目前仅您自己可见。如认为处理有误，可提交申诉；申诉通过后由管理员恢复公开，您不能自行公开。</span><button onclick="openAppeal()">📢 申诉</button></div>'
+            : '';
         document.getElementById('article-card').innerHTML = `
+                ${takenDownBanner}
                 <h1>${esc(a.title)}</h1>
                 <div class="author-row" onclick="location.href='/user.html?id=${a.userId}'">
                     <div class="avatar">${avatarHtml}</div>
@@ -157,6 +206,7 @@
                     <span>💬 ${a.commentCount || 0}</span>
                     <span>📤 ${a.shareCount || 0}</span>
                     <button class="icon-btn" onclick="openShare()">📤 分享</button>
+                    <button class="icon-btn" style="color:#f59e0b;font-weight:600" onclick="openReport('ARTICLE', ${a.id})">🚩 举报</button>
                     <span>🕐 ${(a.createTime || '').substring(0, 16)}</span>
                 </div>
                 <div class="content">${esc(a.content || '')}</div>`;
@@ -210,6 +260,7 @@
                 <div class="comment-content">${esc(c.content)}</div>
                 <div class="comment-actions">
                     <button class="reply-btn" onclick="replyTo(${c.id})">回复</button>
+                    <button class="report-btn" onclick="openReport('COMMENT', ${c.id})">举报</button>
                     <button class="delete-btn" onclick="delComment(${c.id})">删除</button>
                 </div>
                 ${replies}</div>`;
@@ -290,6 +341,67 @@
                 }
                 closeShare();
             });
+    }
+
+    /* ==================== 举报 ==================== */
+    function openReport(targetType, targetId) {
+        if (!token) { alert('请先登录后再举报'); location.href = '/login.html'; return; }
+        reportTarget = { targetType: targetType, targetId: targetId };
+        document.getElementById('report-reason').value = '';
+        document.getElementById('report-overlay').style.display = 'flex';
+    }
+
+    function closeReport() {
+        document.getElementById('report-overlay').style.display = 'none';
+        reportTarget = null;
+    }
+
+    function submitReport() {
+        if (!reportTarget) return;
+        const reason = document.getElementById('report-reason').value.trim();
+        if (!reason) { alert('请填写举报理由'); return; }
+        if (reason.length > 500) { alert('举报理由最多500字'); return; }
+        fetch('/api/reports', {
+            method: 'POST',
+            headers: buildHeaders('application/json'),
+            body: JSON.stringify({
+                targetType: reportTarget.targetType,
+                targetId: reportTarget.targetId,
+                reason: reason
+            })
+        }).then(res => res.json()).then(data => {
+            if (data.code === 200) {
+                alert(data.message || '举报已提交');
+                closeReport();
+            } else {
+                alert(data.message || '举报失败');
+            }
+        }).catch(() => alert('举报失败，请稍后重试'));
+    }
+
+    /* ==================== 申诉 ==================== */
+    function openAppeal() {
+        if (!token) { alert('请先登录'); location.href = '/login.html'; return; }
+        document.getElementById('appeal-reason').value = '';
+        document.getElementById('appeal-overlay').style.display = 'flex';
+    }
+
+    function closeAppeal() {
+        document.getElementById('appeal-overlay').style.display = 'none';
+    }
+
+    function submitAppeal() {
+        const reason = document.getElementById('appeal-reason').value.trim();
+        if (!reason) { alert('请填写申诉理由'); return; }
+        if (reason.length > 500) { alert('申诉理由最多500字'); return; }
+        fetch('/api/appeals', {
+            method: 'POST',
+            headers: buildHeaders('application/json'),
+            body: JSON.stringify({ articleId: Number(articleId), reason: reason })
+        }).then(res => res.json()).then(data => {
+            alert(data.message || (data.code === 200 ? '申诉已提交' : '申诉失败'));
+            if (data.code === 200) closeAppeal();
+        }).catch(() => alert('申诉失败，请稍后重试'));
     }
 
     function esc(t) { if (!t) return ''; return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;'); }

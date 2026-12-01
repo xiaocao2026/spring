@@ -5,6 +5,7 @@ import com.example.day1.service.FollowService;
 import com.example.day1.service.UserService;
 import com.example.day1.utils.JWTUtil;
 import io.jsonwebtoken.Claims;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +18,7 @@ import java.util.Map;
  * 此接口为公开接口，任何人都可访
  */
 @RestController
+@Tag(name = "用户接口", description = "GET /users/{id} 公开主页游客可访问；改头像/昵称/密码、注销账号需登录 JWT。")
 public class UserController {
     @Autowired
     private UserService userService;

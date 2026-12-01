@@ -13,7 +13,7 @@ import java.util.List;
 public interface ArticleMapper {
     // ========== 查询当前用户所有文章 ==========
 
-    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
+    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.taken_down, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
             "u.nickname AS author_name, u.avatar AS author_avatar " +
             "FROM article a LEFT JOIN user u ON a.user_id = u.id " +
             "WHERE a.user_id = #{userId} ORDER BY a.create_time DESC")
@@ -21,7 +21,7 @@ public interface ArticleMapper {
 
     // ========== 查询单篇（带用户校验） ==========
 
-    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
+    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.taken_down, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
             "u.nickname AS author_name, u.avatar AS author_avatar " +
             "FROM article a LEFT JOIN user u ON a.user_id = u.id " +
             "WHERE a.id = #{id} AND a.user_id = #{userId}")
@@ -45,14 +45,14 @@ public interface ArticleMapper {
 
     // ========== 公开文章列表（关联用户表拿作者昵称） ==========
 
-    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
+    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.taken_down, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
             "u.nickname AS author_name, u.avatar AS author_avatar " +
             "FROM article a LEFT JOIN user u ON a.user_id = u.id " +
             "WHERE a.status = 1 ORDER BY a.create_time DESC LIMIT #{offset}, #{size}")
     List<Article> findPublicArticles(@Param("offset") int offset, @Param("size") int size);
     // ========== 某用户公开文章 ==========
 
-    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
+    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.taken_down, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
             "u.nickname AS author_name, u.avatar AS author_avatar " +
             "FROM article a LEFT JOIN user u ON a.user_id = u.id " +
             "WHERE a.user_id = #{userId} AND a.status = 1 ORDER BY a.create_time DESC LIMIT #{offset}, #{size}")
@@ -62,7 +62,7 @@ public interface ArticleMapper {
 
     // ========== 按ID查询（不做归属校验） ==========
 
-    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
+    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.taken_down, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
             "u.nickname AS author_name, u.avatar AS author_avatar " +
             "FROM article a LEFT JOIN user u ON a.user_id = u.id " +
             "WHERE a.id = #{id}")
@@ -71,7 +71,7 @@ public interface ArticleMapper {
 
     // ========== 搜索公开文章 ==========
 
-    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
+    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.taken_down, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
             "u.nickname AS author_name, u.avatar AS author_avatar " +
             "FROM article a LEFT JOIN user u ON a.user_id = u.id " +
             "WHERE a.status = 1 AND a.title LIKE CONCAT('%', #{keyword}, '%') ORDER BY a.create_time DESC LIMIT 20")
@@ -121,4 +121,34 @@ public interface ArticleMapper {
 
     @Select("SELECT COUNT(*) FROM comment")
     int countTotalComments();
+
+    // ========== 管理员：查询所有文章（含私密），不按 user_id 过滤 ==========
+    @Select("SELECT a.id, a.user_id, a.title, a.content, a.status, a.taken_down, a.view_count, a.like_count, a.comment_count, a.share_count, a.create_time, " +
+            "u.nickname AS author_name, u.avatar AS author_avatar " +
+            "FROM article a LEFT JOIN user u ON a.user_id = u.id " +
+            "ORDER BY a.create_time DESC LIMIT #{offset}, #{size}")
+    List<Article> findAllForAdmin(@Param("offset") int offset, @Param("size") int size);
+
+    // ========== 管理员：按ID删除文章（不校验 user_id，仅管理端调用） ==========
+    @Delete("DELETE FROM article WHERE id = #{id}")
+    int deleteById(@Param("id") Integer id);
+
+    // ========== 管理员：下架文章（转私密，不物理删除，保留作者申诉权利） ==========
+
+    /**
+     * 违规下架：文章转为私密（status=0）并打上 taken_down=1 标记，
+     * 作者本人仍可查看并在详情页发起申诉。
+     *
+     * @return 受影响行数
+     */
+    @Update("UPDATE article SET status = 0, taken_down = 1 WHERE id = #{id}")
+    int takeDown(@Param("id") Integer id);
+
+    /**
+     * 申诉批准后恢复：文章恢复公开并清除下架标记。
+     *
+     * @return 受影响行数
+     */
+    @Update("UPDATE article SET status = 1, taken_down = 0 WHERE id = #{id}")
+    int restore(@Param("id") Integer id);
 }

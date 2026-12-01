@@ -17,6 +17,7 @@ public class Comment {
     // 以下字段非数据库字段，用于返回给前端
     private String username;     // 评论者用户名
     private String avatar;      // 评论者头像
+    private String articleTitle; // 所属文章标题（管理端列表用，非库字段）
     private List<Comment> replies; // 子评论列表
 
     public String getAvatar() {
@@ -97,5 +98,13 @@ public class Comment {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getArticleTitle() {
+        return articleTitle;
+    }
+
+    public void setArticleTitle(String articleTitle) {
+        this.articleTitle = articleTitle;
     }
 }

@@ -1,6 +1,7 @@
 package com.example.day1.controller;
 import com.example.day1.common.Result;
 import com.example.day1.service.ShareService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -13,6 +14,7 @@ import java.util.Map;
  * 支持选择多个好友分享
  */
 @RestController
+@Tag(name = "分享接口", description = "需登录 JWT；支持批量分享文章。")
 public class ShareController {
 
     @Autowired

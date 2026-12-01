@@ -10,7 +10,8 @@ public class User {
     private String password;   // 存的是加密后的密码
     private String nickname;
     private String avatar;
-    private Integer role;          // 1=普通用户 2=作者 3=管理员
+    private Integer role;          // 1=普通用户 3=管理员（游客=0 不入库；原"2=作者"已废弃）
+    private Integer status;        // 1=正常 0=禁用
     private Integer followListVisible;    // 1=公开关注粉丝列表 0=隐藏
     private LocalDateTime createTime;
 
@@ -36,6 +37,14 @@ public class User {
 
     public void setRole(Integer role) {
         this.role = role;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
     }
 
     public Integer getId() {

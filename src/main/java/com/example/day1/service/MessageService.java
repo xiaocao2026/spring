@@ -42,6 +42,22 @@ public class MessageService {
     }
 
     /**
+     * 发送系统通知（管理员处置结果），绕过"未互关最多3条"的防骚扰规则。
+     * 系统通知代表平台行为，不属于用户私信，因此不受互动限制约束。
+     *
+     * @param adminId    发送方管理员 ID
+     * @param receiverId 接收方用户 ID
+     * @param content    通知内容
+     */
+    public void sendSystemNotice(Integer adminId, Integer receiverId, String content) {
+        Message message = new Message();
+        message.setSenderId(adminId);
+        message.setReceiverId(receiverId);
+        message.setContent(content);
+        messageMapper.insert(message);
+    }
+
+    /**
      * 标记对方发的消息为已回复
      */
     public void markReplied(Integer currentUserId, Integer otherUserId) {

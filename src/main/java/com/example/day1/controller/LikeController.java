@@ -1,6 +1,7 @@
 package com.example.day1.controller;
 import com.example.day1.common.Result;
 import com.example.day1.service.LikeService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -8,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
+@Tag(name = "点赞接口", description = "需登录 JWT；基于事务+唯一索引实现幂等点赞。")
 public class LikeController {
     @Autowired
     private LikeService likeService;

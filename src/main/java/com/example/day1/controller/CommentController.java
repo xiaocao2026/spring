@@ -4,6 +4,7 @@ import com.example.day1.common.Result;
 import com.example.day1.entity.Comment;
 
 import com.example.day1.service.CommentService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
+@Tag(name = "评论接口", description = "查看评论列表游客可访问；发表/删除评论需登录 JWT，删除仅限本人或文章作者。")
 public class CommentController {
     @Autowired
     private CommentService commentService;

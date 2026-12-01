@@ -1,10 +1,13 @@
 package com.example.day1.service;
 
+import com.example.day1.common.Roles;
 import com.example.day1.entity.User;
 import com.example.day1.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 /**
  * 用户业务逻辑层
  */
@@ -34,7 +37,8 @@ public class UserService {
         // 密码加密存储！绝不能存明文
         user.setPassword(encoder.encode(password));
         user.setNickname(nickname);
-        user.setRole(1);  // 默认普通用户
+        // 注册只能成为普通用户；管理员由数据库或管理接口赋予，杜绝自助提权
+        user.setRole(Roles.USER);
         user.setFollowListVisible(1);  // 默认公开
         userMapper.insert(user);
         return user;
@@ -106,5 +110,65 @@ public class UserService {
      */
     public void deleteAccount(Integer userId) {
         userMapper.deleteAccount(userId);
+    }
+
+    // ==================== 角色与管理员相关 ====================
+
+    /**
+     * 查询用户角色（供 RoleAspect 实时鉴权使用，不返回密码）
+     */
+    public Integer findRoleById(Integer userId) {
+        User user = userMapper.findById(userId);
+        return user == null ? null : user.getRole();
+    }
+
+    /**
+     * 管理员：分页查询用户列表（不含密码）
+     */
+    public List<User> findAllUsers(int offset, int size) {
+        return userMapper.findAllUsers(offset, size);
+    }
+
+    /**
+     * 管理员：修改用户角色
+     * @return 是否修改成功（角色值非法或用户不存在返回 false）
+     */
+    public boolean updateRole(Integer userId, Integer role) {
+        if (role == null || (role != Roles.USER && role != Roles.ADMIN)) {
+            return false;
+        }
+        return userMapper.updateRole(userId, role) > 0;
+    }
+
+    /**
+     * 用户总数（管理端分页用）
+     */
+    public int countUsers() {
+        return userMapper.countAllUsers();
+    }
+
+    /**
+     * 查询用户账号状态，供 JWT 拦截器校验禁用用户。
+     *
+     * @return null 表示用户不存在或尚未执行 status 字段迁移
+     */
+    public Integer findStatusById(Integer userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userMapper.findStatusById(userId);
+    }
+
+    /**
+     * 管理员：禁用或启用用户。
+     *
+     * @return 用户不存在返回 false
+     */
+    public boolean updateStatus(Integer userId, Integer status) {
+        if (status == null || (status != com.example.day1.common.UserStatus.NORMAL
+                && status != com.example.day1.common.UserStatus.DISABLED)) {
+            return false;
+        }
+        return userMapper.updateStatus(userId, status) > 0;
     }
 }

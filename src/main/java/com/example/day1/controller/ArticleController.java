@@ -4,6 +4,7 @@ import com.example.day1.common.Result;
 import com.example.day1.entity.Article;
 import com.example.day1.utils.JWTUtil;
 import io.jsonwebtoken.Claims;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.example.day1.service.ArticleService;
 import com.example.day1.kafka.KafkaProducerService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +18,8 @@ import java.util.Map;
  * 文章接口
  */
 @RestController
+@Tag(name = "文章接口", description = "公开浏览（/public/**、GET /articles/{id}/comments）游客可访问；"
+        + "发布/修改/删除/切换可见性需登录 JWT，且仅限自己的文章（按 user_id 隔离）。")
 public class ArticleController {
     @Autowired//帮我注入实现类
     private ArticleService articleService;
@@ -109,8 +112,10 @@ public class ArticleController {
         return Result.success(articleService.searchPublicArticles(keyword));
     }
 
-    // ==================== 登录接口（原有逻辑） ====================
-    // 1. 查询所有文章
+    // ==================== 登录用户接口：仅能操作自己的文章 ====================
+    // 归属隔离说明：以下接口的 Service / Mapper 层一律带 user_id 条件，
+    // 即「用户可以看到和修改自己发布的文章」，越权访问返回 404（不泄露资源是否存在）。
+    // 1. 查询当前登录用户的所有文章
     // GET http://localhost:8080/articles
     @GetMapping("/articles")
     public Result<List<Article>> list(HttpServletRequest request) {
@@ -145,7 +150,7 @@ public class ArticleController {
         return Result.success(newId);
     }
 
-    // 4. 修改文章
+    // 4. 修改文章（ArticleService.update 先用 findByIdAndUserId 校验归属，非本人返回 false）
     // PUT http://localhost:8080/articles/1
     // 请求体：{ "title": "修改后的标题", "content": "修改后的内容" }
     @PutMapping("/articles/{id}")
@@ -184,7 +189,7 @@ public class ArticleController {
         return Result.error(404, "文章不存在或无权操作");
     }
 
-    // 5. 删除文章
+    // 5. 删除文章（Mapper 层 SQL 带 AND user_id=#{userId}，越权删不到别人的文章）
     // DELETE http://localhost:8080/articles/1
     @DeleteMapping("/articles/{id}")
     public Result<String> delete(@PathVariable Integer id,HttpServletRequest request){

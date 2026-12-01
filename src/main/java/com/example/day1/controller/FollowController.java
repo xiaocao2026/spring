@@ -6,6 +6,7 @@ import com.example.day1.entity.User;
 import com.example.day1.service.FollowService;
 import com.example.day1.utils.JWTUtil;
 import io.jsonwebtoken.Claims;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +18,7 @@ import java.util.Map;
  * 提供关注、取关、关注列表、粉丝列表、互关状态查询
  */
 @RestController
+@Tag(name = "关注接口", description = "关注/取关需登录 JWT；关注状态、粉丝/关注列表游客可访问（受用户隐私设置约束）。")
 public class FollowController {
     @Autowired
     private FollowService followService;
